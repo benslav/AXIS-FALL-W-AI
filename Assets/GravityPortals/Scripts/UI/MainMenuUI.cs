@@ -4,7 +4,8 @@ namespace GravityPortals
 {
     /// <summary>
     /// Main menu and lobby screen. Not connected: name, create lobby, join with a code, settings,
-    /// quit. In a lobby: the code to invite friends, who's in, map voting, and Start (host).
+    /// quit. In a lobby, three screens (run by LobbyState's phase): the invite code and who's in (the host
+    /// presses Next), the game mode vote, then the stage vote (cards in rows of five, each a picture and a name).
     /// </summary>
     public class MainMenuUI : MonoBehaviour
     {
@@ -132,19 +133,34 @@ namespace GravityPortals
             GUILayout.EndArea();
         }
 
+        // ================================================================== in a lobby: three screens
+
         void LobbyScreen(SessionFlow flow, float w, float h)
         {
             var lobby = LobbyState.Instance;
-            var manager = flow.Manager;
-            var r = new Rect((w - 760) / 2f, h * 0.24f, 760, Mathf.Min(580, h * 0.72f));
-            MenuStyles.Panel(r);
-
             if (lobby == null)
             {
+                var r = new Rect((w - 760) / 2f, h * 0.27f, 760, 200);
+                MenuStyles.Panel(r);
                 GUI.Label(new Rect(r.x + 24, r.y + 24, r.width - 48, 30), "Connecting to the lobby...", MenuStyles.PanelLabel);
                 if (GUI.Button(new Rect(r.x + 24, r.yMax - 64, 200, 40), "Cancel", MenuStyles.Button)) flow.Leave();
                 return;
             }
+            switch (lobby.Phase)
+            {
+                case LobbyPhase.ModeVote: ModeVoteScreen(flow, lobby, w, h); break;
+                case LobbyPhase.StageVote:
+                case LobbyPhase.Loading: StageVoteScreen(flow, lobby, w, h); break;
+                default: LobbyPanel(flow, lobby, w, h); break;
+            }
+        }
+
+        /// <summary>Who's in, the invite code, the last match's result; the host presses Next.</summary>
+        void LobbyPanel(SessionFlow flow, LobbyState lobby, float w, float h)
+        {
+            var manager = flow.Manager;
+            var r = new Rect((w - 760) / 2f, h * 0.27f, 760, Mathf.Min(520, h * 0.68f));
+            MenuStyles.Panel(r);
 
             // Header: the invite code.
             GUILayout.BeginArea(new Rect(r.x + 24, r.y + 18, r.width - 48, 70));
@@ -157,37 +173,31 @@ namespace GravityPortals
             GUILayout.Label("Invite friends by sending them this code; they enter it under Join lobby.", MenuStyles.Rich);
             GUILayout.EndArea();
 
-            float top = r.y + 96, colH = r.height - 96 - 76 - 52;
+            float top = r.y + 96, colH = r.height - 96 - 76;
 
             // Players
-            GUILayout.BeginArea(new Rect(r.x + 24, top, 300, colH));
+            GUILayout.BeginArea(new Rect(r.x + 24, top, 340, colH));
             GUILayout.Label($"<b>Players ({lobby.Members.Count}/{ConnectionApproval.MaxPlayers})</b>", MenuStyles.PanelLabel);
             for (int i = 0; i < lobby.Members.Count; i++)
             {
                 var m = lobby.Members[i];
                 string host = m.ClientId == NetworkManagerServerId ? "  <color=#ffd860>(host)</color>" : "";
                 string you = m.ClientId == manager.LocalClientId ? "  <color=#7fe8ff>(you)</color>" : "";
-                string vote = m.Vote >= 0 && m.Vote < MapList.All.Count ? $"\n   <color=#9aa>votes {MapList.All[m.Vote].name}</color>" : "\n   <color=#667>no vote yet</color>";
-                GUILayout.Label($"{m.Name}{host}{you}{vote}", MenuStyles.Rich);
+                GUILayout.Label($"{m.Name}{host}{you}", MenuStyles.Rich);
             }
             GUILayout.EndArea();
 
-            // Map vote
-            GUILayout.BeginArea(new Rect(r.x + 350, top, r.width - 374, colH));
+            // What happens next, and the last match.
+            GUILayout.BeginArea(new Rect(r.x + 390, top, r.width - 414, colH));
             if (!string.IsNullOrEmpty(lobby.LastResult))
-                GUILayout.Label($"<color=#ffd860>Last match: {lobby.LastResult}</color>", MenuStyles.Rich);
-            GUILayout.Label("<b>Vote for a map</b>", MenuStyles.PanelLabel);
-            int myVote = lobby.VoteOf(manager.LocalClientId);
-            for (int i = 0; i < MapList.All.Count; i++)
             {
-                int votes = lobby.VotesFor(i);
-                string label = $"{(i == myVote ? "<color=#7fe8ff>> </color>" : "")}{MapList.All[i].name}   <color=#9aa>{(votes > 0 ? new string('|', votes) + $" {votes}" : "")}</color>";
-                if (GUILayout.Button(label, new GUIStyle(MenuStyles.Button) { alignment = TextAnchor.MiddleLeft, fixedHeight = 34, fontSize = 15 }))
-                    lobby.Vote(i == myVote ? -1 : i);
+                GUILayout.Label($"<color=#ffd860><b>Last match</b>\n{lobby.LastResult}</color>", MenuStyles.Rich);
+                GUILayout.Space(12);
             }
+            GUILayout.Label("<color=#9aa>When everyone is here, the host presses Next. Everyone votes for a game mode " +
+                            $"({GameModes.ModeVoteSeconds:0} s), then for a stage ({GameModes.StageVoteSeconds:0} s), " +
+                            "and the match starts after a short countdown.</color>", MenuStyles.Rich);
             GUILayout.EndArea();
-
-            ModeRow(lobby, manager.IsServer, new Rect(r.x + 24, r.yMax - 64 - 52, r.width - 48, 44));
 
             // Footer
             GUILayout.BeginArea(new Rect(r.x + 24, r.yMax - 64, r.width - 48, 50));
@@ -196,56 +206,189 @@ namespace GravityPortals
             GUILayout.FlexibleSpace();
             if (manager.IsServer)
             {
-                if (GUILayout.Button("Start game", MenuStyles.Big, GUILayout.Width(220))) flow.StartMatch();
+                if (GUILayout.Button("Next  >", MenuStyles.Big, GUILayout.Width(220))) lobby.ServerNext();
             }
-            else
+            else GUILayout.Label("Waiting for the host...", MenuStyles.PanelLabel);
+            GUILayout.EndHorizontal();
+            GUILayout.EndArea();
+        }
+
+        /// <summary>One card per game mode; the host also sets the deathmatch limits here.</summary>
+        void ModeVoteScreen(SessionFlow flow, LobbyState lobby, float w, float h)
+        {
+            var manager = flow.Manager;
+            var r = new Rect((w - 760) / 2f, h * 0.22f, 760, 470);
+            MenuStyles.Panel(r);
+            VoteHeader(r, "VOTE FOR A GAME MODE", lobby);
+
+            int mine = lobby.ModeVoteOf(manager.LocalClientId);
+            int n = GameModes.All.Length;
+            float gap = 16f, cardW = (r.width - 48 - gap * (n - 1)) / n, cardH = 230f, y = r.y + 80;
+            for (int i = 0; i < n; i++)
             {
-                GUILayout.Label("Waiting for the host to start...", MenuStyles.PanelLabel);
+                var m = GameModes.All[i];
+                var card = new Rect(r.x + 24 + i * (cardW + gap), y, cardW, cardH);
+                bool picked = mine == (int)m;
+                Card(card, picked);
+                GUI.Label(new Rect(card.x + 16, card.y + 14, card.width - 32, 34), $"<size=24><b>{GameModes.Name(m)}</b></size>", MenuStyles.Rich);
+                GUI.Label(new Rect(card.x + 16, card.y + 54, card.width - 32, 90), $"<color=#bcc>{GameModes.Description(m)}</color>", MenuStyles.Rich);
+                if (m == GameMode.Deathmatch)
+                    GUI.Label(new Rect(card.x + 16, card.y + 146, card.width - 32, 26), $"<color=#9aa>{LimitsText(lobby)}</color>", MenuStyles.Rich);
+                GUI.Label(new Rect(card.x + 16, card.yMax - 40, card.width - 32, 30), VotesText(lobby.ModeVotesFor(m)), MenuStyles.PanelLabel);
+                if (GUI.Button(card, GUIContent.none, GUIStyle.none)) lobby.VoteMode(picked ? -1 : (int)m);
+            }
+
+            // Host: deathmatch limits.
+            if (manager.IsServer)
+            {
+                GUILayout.BeginArea(new Rect(r.x + 24, y + cardH + 12, r.width - 48, 44));
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("<b>Deathmatch limits</b>", MenuStyles.PanelLabel, GUILayout.Width(180));
+                LimitStepper($"Kills: {GameModes.LimitText(lobby.KillLimit, "")}", 96, lobby.ServerCycleKillLimit);
+                GUILayout.Space(12);
+                LimitStepper($"Time: {GameModes.LimitText(lobby.TimeLimit, "min")}", 110, lobby.ServerCycleTimeLimit);
+                GUILayout.EndHorizontal();
+                GUILayout.EndArea();
+            }
+
+            VoteFooter(flow, lobby, r);
+        }
+
+        const int StageColumns = 5;
+
+        /// <summary>Every stage as a card (its picture with its name under it), in rows of five. Cards are as big
+        /// as the window allows with every stage on screen at once, so nothing scrolls.</summary>
+        void StageVoteScreen(SessionFlow flow, LobbyState lobby, float w, float h)
+        {
+            var manager = flow.Manager;
+            var maps = MapList.All;
+            int n = maps.Count;
+            int cols = Mathf.Clamp(n, 1, StageColumns), rows = Mathf.Max(1, (n + StageColumns - 1) / StageColumns);
+            const float gap = 14f, below = 70f, chrome = 90f + 80f; // under the picture; header + footer
+            float pw = Mathf.Min(w - 32f, 1500f);
+            float avail = pw - 48f;
+            float cardW = (avail - gap * (cols - 1)) / cols;
+            // Shrink to fit the window's height if needed (picture is 16:9).
+            float gridHMax = h - 32f - chrome;
+            float fitW = ((gridHMax - gap * (rows - 1)) / rows - below) * 16f / 9f;
+            cardW = Mathf.Max(120f, Mathf.Min(cardW, fitW));
+            float imgH = cardW * 9f / 16f, cardH = imgH + below;
+            float gridW = cols * cardW + (cols - 1) * gap, gridH = rows * cardH + (rows - 1) * gap;
+            float ph = chrome + gridH + 10f;
+            var r = new Rect((w - pw) / 2f, Mathf.Max(16f, h * 0.5f - ph / 2f), pw, ph);
+            MenuStyles.Panel(r);
+            bool loading = lobby.Phase == LobbyPhase.Loading;
+            VoteHeader(r, loading ? "STARTING..." : "VOTE FOR A STAGE", lobby);
+            GUI.Label(new Rect(r.x + 24, r.y + 50, r.width - 48, 26),
+                $"<color=#9aa>Mode: <b>{GameModes.Name(lobby.Mode)}</b>{(lobby.Mode == GameMode.Deathmatch ? "   " + LimitsText(lobby) : "")}</color>",
+                MenuStyles.Rich);
+
+            int mine = lobby.VoteOf(manager.LocalClientId);
+            float x0 = r.x + (r.width - gridW) / 2f, y0 = r.y + 90f;
+            var nameStyle = new GUIStyle(MenuStyles.Rich) { alignment = TextAnchor.MiddleCenter, wordWrap = false, clipping = TextClipping.Clip, fontSize = 17 };
+            var centred = new GUIStyle(MenuStyles.Rich) { alignment = TextAnchor.MiddleCenter };
+            for (int i = 0; i < n; i++)
+            {
+                int row = i / StageColumns, col = i % StageColumns;
+                // A short last row sits in the middle.
+                int inRow = Mathf.Min(StageColumns, n - row * StageColumns);
+                float rowX = x0 + (gridW - (inRow * cardW + (inRow - 1) * gap)) / 2f;
+                var card = new Rect(rowX + col * (cardW + gap), y0 + row * (cardH + gap), cardW, cardH);
+                bool picked = i == mine;
+                Card(card, picked);
+                var img = new Rect(card.x + 6, card.y + 6, card.width - 12, imgH - 6);
+                var tex = Thumbnail(maps[i].scene);
+                if (tex != null) GUI.DrawTexture(img, tex, ScaleMode.ScaleAndCrop);
+                else
+                {
+                    GUI.color = Color.HSVToRGB((i * 0.13f) % 1f, 0.45f, 0.35f);
+                    GUI.DrawTexture(img, Texture2D.whiteTexture);
+                    GUI.color = Color.white;
+                    GUI.Label(img, "<color=#ccd>no picture yet</color>", centred);
+                }
+                GUI.Label(new Rect(card.x + 8, img.yMax + 6, card.width - 16, 26), $"<b>{maps[i].name}</b>", nameStyle);
+                GUI.Label(new Rect(card.x + 8, img.yMax + 32, card.width - 16, 26), VotesText(lobby.VotesFor(i)), centred);
+                if (!loading && GUI.Button(card, GUIContent.none, GUIStyle.none)) lobby.Vote(picked ? -1 : i);
+            }
+
+            if (!loading) VoteFooter(flow, lobby, r);
+        }
+
+        static readonly System.Collections.Generic.Dictionary<string, Texture2D> thumbnails =
+            new System.Collections.Generic.Dictionary<string, Texture2D>();
+
+        /// <summary>Folder under Resources holding one PNG per map scene, made by
+        /// Tools > Gravity Portals > Render Map Thumbnails.</summary>
+        public const string MapThumbnailsFolder = "MapThumbnails";
+
+        static Texture2D Thumbnail(string scene)
+        {
+            if (!thumbnails.TryGetValue(scene, out var tex))
+                thumbnails[scene] = tex = Resources.Load<Texture2D>(MapThumbnailsFolder + "/" + scene);
+            return tex;
+        }
+
+        static void VoteHeader(Rect r, string title, LobbyState lobby)
+        {
+            GUI.Label(new Rect(r.x + 24, r.y + 14, r.width - 48, 36), $"<size=24><b>{title}</b></size>", MenuStyles.Rich);
+            if (lobby.Phase != LobbyPhase.ModeVote && lobby.Phase != LobbyPhase.StageVote) return;
+            int s = Mathf.CeilToInt(lobby.PhaseSecondsLeft);
+            GUI.Label(new Rect(r.xMax - 124, r.y + 10, 100, 44),
+                $"<size=34><b><color={(s <= 5 ? "#ff9a60" : "#7fe8ff")}>{s}</color></b></size>",
+                new GUIStyle(MenuStyles.Rich) { alignment = TextAnchor.MiddleRight });
+        }
+
+        static void VoteFooter(SessionFlow flow, LobbyState lobby, Rect r)
+        {
+            var manager = flow.Manager;
+            GUILayout.BeginArea(new Rect(r.x + 24, r.yMax - 64, r.width - 48, 50));
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(manager.IsServer ? "Close lobby" : "Leave lobby", MenuStyles.Button, GUILayout.Width(170))) flow.Leave();
+            GUILayout.FlexibleSpace();
+            int voted = 0;
+            bool modeVote = lobby.Phase == LobbyPhase.ModeVote;
+            for (int i = 0; i < lobby.Members.Count; i++)
+                if ((modeVote ? lobby.Members[i].ModeVote : lobby.Members[i].Vote) >= 0) voted++;
+            GUILayout.Label($"<color=#9aa>{voted}/{lobby.Members.Count} voted</color>", MenuStyles.PanelLabel);
+            if (manager.IsServer)
+            {
+                GUILayout.Space(16);
+                if (GUILayout.Button("End vote now", MenuStyles.Button, GUILayout.Width(170))) lobby.ServerSkip();
             }
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
 
-        /// <summary>Game mode and its limits: buttons for the host, a summary for everyone else.</summary>
-        static void ModeRow(LobbyState lobby, bool host, Rect area)
+        static void LimitStepper(string label, float width, System.Action<int> cycle)
         {
-            bool dm = lobby.Mode == GameMode.Deathmatch;
-            string kills = "Kills: " + GameModes.LimitText(lobby.KillLimit, "");
-            string time = "Time: " + GameModes.LimitText(lobby.TimeLimit, "min");
-            GUILayout.BeginArea(area);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("<b>Mode</b>", MenuStyles.PanelLabel, GUILayout.Width(62));
-            if (!host)
+            var small = new GUIStyle(MenuStyles.Button) { fontSize = 15 };
+            if (GUILayout.Button("<", small, GUILayout.Width(30))) cycle(-1);
+            GUILayout.Label(label, new GUIStyle(MenuStyles.Rich) { alignment = TextAnchor.MiddleCenter, wordWrap = false },
+                GUILayout.Width(width), GUILayout.Height(40));
+            if (GUILayout.Button(">", small, GUILayout.Width(30))) cycle(1);
+        }
+
+        static string LimitsText(LobbyState lobby) =>
+            (lobby.KillLimit > 0 ? $"first to {lobby.KillLimit} kills" : "no kill limit") + ", " +
+            (lobby.TimeLimit > 0 ? $"{lobby.TimeLimit} min" : "no time limit");
+
+        static string VotesText(int votes) =>
+            votes > 0 ? $"<color=#7fe8ff>{new string('|', votes)}</color> {votes} vote{(votes == 1 ? "" : "s")}" : "<color=#667>no votes</color>";
+
+        /// <summary>A card's background, outlined when it's your vote.</summary>
+        static void Card(Rect r, bool picked)
+        {
+            GUI.color = picked ? new Color(0.05f, 0.22f, 0.3f, 0.95f) : new Color(0.1f, 0.13f, 0.18f, 0.95f);
+            GUI.DrawTexture(r, Texture2D.whiteTexture);
+            if (picked)
             {
-                string dmText = (lobby.KillLimit > 0 ? $"first to {lobby.KillLimit} kills" : "no kill limit") + ", " +
-                                (lobby.TimeLimit > 0 ? $"{lobby.TimeLimit} min" : "no time limit");
-                GUILayout.Label(dm ? $"<b>Deathmatch</b>   {dmText}" : "<b>Free play</b>   no score limit, no end",
-                    MenuStyles.PanelLabel);
+                GUI.color = new Color(0.5f, 0.9f, 1f);
+                GUI.DrawTexture(new Rect(r.x, r.y, r.width, 3), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(r.x, r.yMax - 3, r.width, 3), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(r.x, r.y, 3, r.height), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(r.xMax - 3, r.y, 3, r.height), Texture2D.whiteTexture);
             }
-            else
-            {
-                var small = new GUIStyle(MenuStyles.Button) { fontSize = 15 };
-                foreach (var m in GameModes.All)
-                {
-                    string label = m == lobby.Mode ? $"<color=#7fe8ff>> {GameModes.Name(m)}</color>" : GameModes.Name(m);
-                    if (GUILayout.Button(label, small, GUILayout.Width(132))) lobby.ServerSetMode(m);
-                }
-                if (dm)
-                {
-                    GUILayout.Space(10);
-                    if (GUILayout.Button("<", small, GUILayout.Width(30))) lobby.ServerCycleKillLimit(-1);
-                    GUILayout.Label(kills, new GUIStyle(MenuStyles.Rich) { alignment = TextAnchor.MiddleCenter, wordWrap = false },
-                        GUILayout.Width(84), GUILayout.Height(40));
-                    if (GUILayout.Button(">", small, GUILayout.Width(30))) lobby.ServerCycleKillLimit(1);
-                    GUILayout.Space(6);
-                    if (GUILayout.Button("<", small, GUILayout.Width(30))) lobby.ServerCycleTimeLimit(-1);
-                    GUILayout.Label(time, new GUIStyle(MenuStyles.Rich) { alignment = TextAnchor.MiddleCenter, wordWrap = false },
-                        GUILayout.Width(100), GUILayout.Height(40));
-                    if (GUILayout.Button(">", small, GUILayout.Width(30))) lobby.ServerCycleTimeLimit(1);
-                }
-            }
-            GUILayout.EndHorizontal();
-            GUILayout.EndArea();
+            GUI.color = Color.white;
         }
 
         static ulong NetworkManagerServerId => Unity.Netcode.NetworkManager.ServerClientId;

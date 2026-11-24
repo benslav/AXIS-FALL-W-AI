@@ -9,6 +9,15 @@ namespace GravityPortals
         Deathmatch = 1,
     }
 
+    /// <summary>Where the menu is: lobby (host presses Next) -> mode vote -> stage vote -> loading the stage.</summary>
+    public enum LobbyPhase : byte
+    {
+        Lobby = 0,
+        ModeVote = 1,
+        StageVote = 2,
+        Loading = 3,
+    }
+
     public static class GameModes
     {
         public static readonly GameMode[] All = { GameMode.FreePlay, GameMode.Deathmatch };
@@ -24,6 +33,18 @@ namespace GravityPortals
 
         /// <summary>How long the results screen shows before everyone goes back to the lobby (seconds).</summary>
         public const float ResultsSeconds = 12f;
+
+        // Lobby voting (seconds).
+        public const float ModeVoteSeconds = 15f;
+        public const float StageVoteSeconds = 20f;
+        /// <summary>Once everyone has voted, the vote ends this soon (a moment to see the result).</summary>
+        public const float AllVotedSeconds = 3f;
+        /// <summary>Spawned and frozen on the map before the match starts.</summary>
+        public const float CountdownSeconds = 3f;
+
+        public static string Description(GameMode mode) => mode == GameMode.Deathmatch
+            ? "Everyone for themselves. Kills score, suicides cost a point. First to the kill limit, or the leader when time runs out, wins."
+            : "No score to reach and no end. Kill, respawn, explore the map.";
 
         /// <summary>The next (step +1) or previous (-1) choice in a list, wrapping round.</summary>
         public static int Cycle(int[] choices, int value, int step)

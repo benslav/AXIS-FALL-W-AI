@@ -10,25 +10,37 @@ namespace GravityPortals
     /// </summary>
     public class MatchHud : MonoBehaviour
     {
-        GUIStyle top, sub, big;
+        GUIStyle top, sub, big, huge;
 
         void OnGUI()
         {
             var lobby = LobbyState.Instance;
-            if (lobby == null || !LobbyState.IsDeathmatch) return;
+            if (lobby == null || !lobby.IsSpawned || MapList.InMenu) return;
             GUI.depth = -10; // over the player HUD
             top ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 24, fontStyle = FontStyle.Bold, richText = true };
             sub ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 15, richText = true };
             big ??= new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 44, fontStyle = FontStyle.Bold, richText = true };
+            huge ??= new GUIStyle(big) { fontSize = 120 };
 
             float w = Screen.width, h = Screen.height;
+
+            // Start countdown (every mode): 3, 2, 1, GO.
+            if (LobbyState.CountingDown)
+            {
+                GUI.Label(new Rect(0, h * 0.3f, w, 140), $"<color=#7fe8ff>{Mathf.CeilToInt(lobby.CountdownLeft)}</color>", huge);
+                GUI.Label(new Rect(0, h * 0.3f + 140, w, 30), $"{GameModes.Name(lobby.Mode)}{(LobbyState.IsDeathmatch ? "   " + Target(lobby) : "")}", sub);
+            }
+            else if (lobby.SinceStart >= 0f && lobby.SinceStart < 0.8f)
+                GUI.Label(new Rect(0, h * 0.3f, w, 140), "<color=#a0ff90>GO!</color>", huge);
+
+            if (!LobbyState.IsDeathmatch) return;
             if (LobbyState.MatchOver) { Results(lobby, w, h); return; }
 
             string clock = lobby.Overtime ? "<color=#ff7060>SUDDEN DEATH</color>"
                 : lobby.SecondsLeft >= 0f ? Clock(lobby.SecondsLeft) : "";
             var leader = LobbyState.Leader(out bool unique);
             var me = Mine();
-            string target = lobby.KillLimit > 0 ? $"First to {lobby.KillLimit}" : "Most points wins";
+            string target = Target(lobby);
             string lead = leader == null ? "" : unique
                 ? $"Leader: <b>{(leader == me ? "you" : leader.DisplayName)}</b> {leader.Score}"
                 : $"Tied at {leader.Score}";
@@ -55,9 +67,11 @@ namespace GravityPortals
                 : $"<color=#ffd860>{LobbyState.NameOf(winner).ToUpperInvariant()} WINS</color>";
             GUI.Label(new Rect(0, h * 0.1f, w, 60), title, big);
             GUI.Label(new Rect(0, h * 0.1f + 58, w, 26),
-                $"Back to the lobby to vote for the next map in {Mathf.CeilToInt(lobby.ResultsSecondsLeft)}...", sub);
+                $"Back to the lobby in {Mathf.CeilToInt(lobby.ResultsSecondsLeft)}...", sub);
             PlayerCombat.DrawScoreboard(h * 0.1f + 100);
         }
+
+        static string Target(LobbyState lobby) => lobby.KillLimit > 0 ? $"First to {lobby.KillLimit}" : "Most points wins";
 
         static PlayerCombat Mine()
         {

@@ -275,19 +275,21 @@ namespace GravityPortals
             AlignToGravity(Time.deltaTime);
             EaseViewOnCurves(Time.deltaTime);
 
-            moveInput = alive ? new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")) : Vector2.zero;
+            // The start-of-match countdown: look around, but stay put.
+            bool canAct = alive && !LobbyState.CountingDown;
+            moveInput = canAct ? new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")) : Vector2.zero;
             sprinting = Input.GetKey(KeyCode.LeftShift);
-            if (alive && Input.GetButtonDown("Jump")) jumpBufferedUntil = Time.time + 0.15f;
-            jumpHeld = alive && Input.GetButton("Jump");
-            crouchHeld = alive && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C));
+            if (canAct && Input.GetButtonDown("Jump")) jumpBufferedUntil = Time.time + 0.15f;
+            jumpHeld = canAct && Input.GetButton("Jump");
+            crouchHeld = canAct && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C));
 
             // Grappling hook: right mouse fires it, hold to hang on, let go to fly off.
             // Grappling hook: hold F (right mouse aims down sights).
             bool grappleDown = Input.GetKeyDown(KeyCode.F);
             bool grappleHold = Input.GetKey(KeyCode.F);
-            if (alive && looking && grappleDown) TryGrapple();
-            if (grappling && (!alive || !grappleHold)) ReleaseGrapple();
-            grappleAim = alive && looking && !grappling ? FindGrappleTarget(out _, out grappleAimDistance) : GrappleAim.Nothing;
+            if (canAct && looking && grappleDown) TryGrapple();
+            if (grappling && (!canAct || !grappleHold)) ReleaseGrapple();
+            grappleAim = canAct && looking && !grappling ? FindGrappleTarget(out _, out grappleAimDistance) : GrappleAim.Nothing;
 
             float settle = 1f - Mathf.Exp(-recoilRecovery * Time.deltaTime);
             recoilPitch = Mathf.Lerp(recoilPitch, 0f, settle);

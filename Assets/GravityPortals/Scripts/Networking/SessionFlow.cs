@@ -10,9 +10,10 @@ namespace GravityPortals
     /// the whole session (the menu scene doubles as the lobby).
     ///
     ///  - Create lobby: host online through Relay; the join code is the invite.
-    ///  - Start: the host loads the voted map on everyone's machine; when it's loaded, the
-    ///    server spawns every player (and anyone who joins mid-match once they've caught up)
-    ///    plus the map's crates.
+    ///  - Next (host) -> mode vote -> stage vote (timers run by <see cref="LobbyState"/>): the server
+    ///    loads the voted map on everyone's machine; when it's loaded, the server spawns every player
+    ///    (and anyone who joins mid-match once they've caught up) plus the map's crates, and the
+    ///    start countdown runs.
     ///  - Back to lobby / Leave: everyone returns to the menu scene, still connected; or you
     ///    disconnect and land on the main menu (also what happens if the host leaves).
     /// </summary>
@@ -92,13 +93,12 @@ namespace GravityPortals
             finally { Busy = false; }
         }
 
-        /// <summary>Host: load the winning map for everyone.</summary>
-        public void StartMatch()
+        /// <summary>Server, when the stage vote ends: load that map for everyone.</summary>
+        public void LoadMap(int map)
         {
-            if (!manager.IsServer || LobbyState.Instance == null || MapList.All.Count == 0) return;
-            int map = LobbyState.Instance.PickWinner();
+            if (!manager.IsServer || LobbyState.Instance == null || map < 0 || map >= MapList.All.Count) return;
             LobbyState.Instance.ClearVotes();
-            LobbyState.Instance.ServerBeginMatch(); // clear the last match's result before the map loads (restarted on load)
+            LobbyState.Instance.ServerClearMatch(); // the last match's result and countdown; the next starts on load
             manager.SceneManager.LoadScene(MapList.All[map].scene, LoadSceneMode.Single);
         }
 
@@ -106,7 +106,11 @@ namespace GravityPortals
         public void BackToLobby()
         {
             if (!manager.IsServer || MapList.InMenu) return;
-            if (LobbyState.Instance != null) LobbyState.Instance.RollMapSeed(); // next Shifting Pavilion is a new layout
+            if (LobbyState.Instance != null)
+            {
+                LobbyState.Instance.RollMapSeed(); // next Shifting Pavilion is a new layout
+                LobbyState.Instance.ServerResetPhase(); // the lobby screen; the host presses Next for the votes
+            }
             manager.SceneManager.LoadScene(MapList.MenuScene, LoadSceneMode.Single);
         }
 
@@ -136,7 +140,7 @@ namespace GravityPortals
         void OnSceneLoaded(string sceneName, LoadSceneMode mode, List<ulong> loaded, List<ulong> timedOut)
         {
             if (!manager.IsServer || sceneName == MapList.MenuScene) return;
-            if (LobbyState.Instance != null) LobbyState.Instance.ServerBeginMatch(); // deathmatch clock starts now
+            if (LobbyState.Instance != null) LobbyState.Instance.ServerBeginMatch(); // start countdown, then the deathmatch clock
             foreach (var clientId in loaded) SpawnPlayer(clientId);
             SpawnCrates();
         }

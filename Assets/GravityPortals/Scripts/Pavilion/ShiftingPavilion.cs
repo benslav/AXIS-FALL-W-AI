@@ -30,6 +30,16 @@ namespace GravityPortals
 
         void Awake() => TryBuild();
 
+        /// <summary>Editor (map thumbnails): build the fallback layout into the open scene, which is then
+        /// thrown away unsaved, so the overview camera has something to show.</summary>
+        public void BuildPreview()
+        {
+            if (built) return;
+            built = true;
+            Seed = fallbackSeed;
+            PavilionBuilder.Build(PavilionLayout.Generate(fallbackSeed), transform, materials, portalMaterial, portalViewMaterial);
+        }
+
         void Update()
         {
             if (!built) TryBuild();

@@ -187,7 +187,7 @@ namespace GravityPortals
         {
             if (!IsOwner || !IsSpawned) return;
             damageFlash = Mathf.MoveTowards(damageFlash, 0f, Time.deltaTime * 1.5f);
-            if (!alive.Value || LobbyState.MatchOver) { SetScoped(false); return; }
+            if (!alive.Value || LobbyState.HoldFire) { SetScoped(false); return; }
 
             bool locked = Cursor.lockState == CursorLockMode.Locked;
 
@@ -320,7 +320,7 @@ namespace GravityPortals
         [Rpc(SendTo.Server)]
         void FireRpc(byte weaponIndex, Vector3 origin, Vector3 direction, RpcParams rpcParams = default)
         {
-            if (rpcParams.Receive.SenderClientId != OwnerClientId || !alive.Value || LobbyState.MatchOver) return;
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || !alive.Value || LobbyState.HoldFire) return;
             if (weaponIndex >= WeaponDefs.All.Length || direction.sqrMagnitude < 0.5f) return;
             var def = WeaponDefs.All[weaponIndex];
             double now = Time.timeAsDouble;
@@ -454,7 +454,7 @@ namespace GravityPortals
         void ThrowRpc(Vector3 origin, Vector3 direction, RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId || !alive.Value || grenadePrefab == null) return;
-            if (LobbyState.MatchOver) return;
+            if (LobbyState.HoldFire) return;
             if (direction.sqrMagnitude < 0.5f || serverGrenades <= 0) return;
             double now = Time.timeAsDouble;
             if (now < serverNextThrow - 0.1) return; // a little slack for network bunching
@@ -623,7 +623,7 @@ namespace GravityPortals
         public void ServerDamage(int amount, ulong attackerClientId, Vector3 direction, bool headshot, int weaponIndex)
         {
             if (!IsServer || !alive.Value || amount <= 0) return;
-            if (Time.time < protectedUntil || LobbyState.MatchOver) return; // nobody gets hurt once a deathmatch is decided
+            if (Time.time < protectedUntil || LobbyState.HoldFire) return; // nobody gets hurt in the countdown or once a deathmatch is decided
 
             health.Value = Mathf.Max(0, health.Value - amount);
             lastDamageTime = Time.time; // regen waits regenDelay after the latest hit
@@ -775,7 +775,7 @@ namespace GravityPortals
         [Rpc(SendTo.Server)]
         void SelfDestructRpc(RpcParams rpcParams = default)
         {
-            if (rpcParams.Receive.SenderClientId != OwnerClientId || !alive.Value || LobbyState.MatchOver) return;
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || !alive.Value || LobbyState.HoldFire) return;
             health.Value = 0;
             ServerDie(this, current, false);
         }

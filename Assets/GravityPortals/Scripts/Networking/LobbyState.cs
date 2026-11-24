@@ -10,16 +10,18 @@ namespace GravityPortals
     {
         public ulong ClientId;
         public FixedString32Bytes Name;
-        public int Vote; // index into MapList.All, or -1
+        public int Vote;     // stage vote: index into MapList.All, or -1
+        public int ModeVote; // game mode vote: (int)GameMode, or -1
 
         public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
         {
             s.SerializeValue(ref ClientId);
             s.SerializeValue(ref Name);
             s.SerializeValue(ref Vote);
+            s.SerializeValue(ref ModeVote);
         }
 
-        public bool Equals(LobbyMember o) => ClientId == o.ClientId && Name.Equals(o.Name) && Vote == o.Vote;
+        public bool Equals(LobbyMember o) => ClientId == o.ClientId && Name.Equals(o.Name) && Vote == o.Vote && ModeVote == o.ModeVote;
     }
 
     /// <summary>
@@ -45,9 +47,85 @@ namespace GravityPortals
             if (IsServer) mapSeed.Value = UnityEngine.Random.Range(1, int.MaxValue);
         }
 
-        // ------------------------------------------------------------------ game mode (host picks in the lobby)
+        // ------------------------------------------------------------------ lobby phases (server-run timers)
 
-        const string ModeKey = "LobbyGameMode", KillLimitKey = "LobbyKillLimit", TimeLimitKey = "LobbyTimeLimit";
+        readonly NetworkVariable<byte> phase = new NetworkVariable<byte>(
+            (byte)LobbyPhase.Lobby, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        readonly NetworkVariable<double> phaseEnds = new NetworkVariable<double>(
+            0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server); // server time
+
+        public LobbyPhase Phase => (LobbyPhase)phase.Value;
+        public float PhaseSecondsLeft => Mathf.Max(0f, (float)(phaseEnds.Value - ServerNow));
+
+        /// <summary>Host, in the lobby: everyone on to the game mode vote.</summary>
+        public void ServerNext()
+        {
+            if (!IsServer || !MapList.InMenu || Phase != LobbyPhase.Lobby) return;
+            ClearVotes();
+            SetPhase(LobbyPhase.ModeVote, GameModes.ModeVoteSeconds);
+        }
+
+        /// <summary>Host: end the current vote now.</summary>
+        public void ServerSkip()
+        {
+            if (!IsServer || (Phase != LobbyPhase.ModeVote && Phase != LobbyPhase.StageVote)) return;
+            phaseEnds.Value = ServerNow;
+        }
+
+        /// <summary>Server: back in the lobby screen (after a match, or a load that went back).</summary>
+        public void ServerResetPhase()
+        {
+            if (IsServer) SetPhase(LobbyPhase.Lobby, 0f);
+        }
+
+        void SetPhase(LobbyPhase p, float seconds)
+        {
+            phase.Value = (byte)p;
+            phaseEnds.Value = seconds > 0f ? ServerNow + seconds : 0;
+        }
+
+        void ServerUpdatePhase()
+        {
+            var p = Phase;
+            if (p != LobbyPhase.ModeVote && p != LobbyPhase.StageVote) return;
+            // Everyone has voted: no need to wait out the whole timer.
+            bool allVoted = members.Count > 0;
+            for (int i = 0; i < members.Count; i++)
+                if ((p == LobbyPhase.ModeVote ? members[i].ModeVote : members[i].Vote) < 0) allVoted = false;
+            if (allVoted && phaseEnds.Value > ServerNow + GameModes.AllVotedSeconds)
+                phaseEnds.Value = ServerNow + GameModes.AllVotedSeconds;
+            if (ServerNow < phaseEnds.Value) return;
+
+            if (p == LobbyPhase.ModeVote)
+            {
+                mode.Value = (byte)GameModes.All[PickTied(GameModes.All.Length, i => ModeVotesFor(GameModes.All[i]))];
+                SetPhase(LobbyPhase.StageVote, GameModes.StageVoteSeconds);
+            }
+            else
+            {
+                int map = PickWinner();
+                SetPhase(LobbyPhase.Loading, 0f);
+                if (SessionFlow.Instance != null) SessionFlow.Instance.LoadMap(map);
+            }
+        }
+
+        /// <summary>The choice with the most votes; ties (and no votes at all) go to a random one of the tied.</summary>
+        static int PickTied(int count, Func<int, int> votes)
+        {
+            int best = 0;
+            var tied = new List<int>();
+            for (int i = 0; i < count; i++)
+            {
+                int v = votes(i);
+                if (v > best) { best = v; tied.Clear(); }
+                if (v == best) tied.Add(i);
+            }
+            return tied[UnityEngine.Random.Range(0, tied.Count)];
+        }
+
+        // ------------------------------------------------------------------ game mode (voted; host sets the limits)
+
+        const string KillLimitKey = "LobbyKillLimit", TimeLimitKey = "LobbyTimeLimit";
 
         readonly NetworkVariable<byte> mode = new NetworkVariable<byte>(
             (byte)GameMode.FreePlay, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
@@ -61,15 +139,8 @@ namespace GravityPortals
         /// <summary>Minutes; 0 = no time limit.</summary>
         public int TimeLimit => timeLimit.Value;
 
-        /// <summary>Server, in the lobby: change the mode or its limits (remembered for the host's next lobby).
-        /// Kill and time limit can't both be "none" (the match would never end).</summary>
-        public void ServerSetMode(GameMode m)
-        {
-            if (!IsServer || !MapList.InMenu) return;
-            mode.Value = (byte)m;
-            PlayerPrefs.SetInt(ModeKey, (int)m);
-        }
-
+        /// <summary>Server, in the menu: change the deathmatch limits (remembered for the host's next lobby).
+        /// Kill and time limit can't both be off (the match would never end).</summary>
         public void ServerCycleKillLimit(int step)
         {
             if (!IsServer || !MapList.InMenu) return;
@@ -111,6 +182,19 @@ namespace GravityPortals
 
         /// <summary>Deathmatch over: weapons hold fire and nobody scores while the results show.</summary>
         public static bool MatchOver => IsDeathmatch && Instance.matchOver.Value;
+
+        readonly NetworkVariable<double> matchStart = new NetworkVariable<double>(
+            0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server); // server time
+
+        /// <summary>The countdown at the start of every lobby match (any mode): players are spawned but can't
+        /// move, shoot or be hurt until it ends. Never on a map opened directly (no lobby).</summary>
+        public static bool CountingDown => Instance != null && Instance.IsSpawned && !MapList.InMenu
+                                           && Instance.ServerNow < Instance.matchStart.Value;
+        /// <summary>Nobody shoots or gets hurt: the start countdown, or a deathmatch already decided.</summary>
+        public static bool HoldFire => CountingDown || MatchOver;
+        public float CountdownLeft => Mathf.Max(0f, (float)(matchStart.Value - ServerNow));
+        /// <summary>Seconds since the countdown ended (for the brief "GO").</summary>
+        public float SinceStart => (float)(ServerNow - matchStart.Value);
         public bool Overtime => overtime.Value;
         public ulong Winner => winner.Value;
         /// <summary>The last finished match, for the lobby ("Bob won on Skybridge, 25 points").</summary>
@@ -122,7 +206,17 @@ namespace GravityPortals
         public float SecondsLeft => matchEnd.Value > 0 ? Mathf.Max(0f, (float)(matchEnd.Value - ServerNow)) : -1f;
         public float ResultsSecondsLeft => Mathf.Max(0f, (float)(resultsUntil.Value - ServerNow));
 
-        /// <summary>Server: a map has finished loading; start its match clock.</summary>
+        /// <summary>Server, before a map loads: forget the last match (its results, its countdown).</summary>
+        public void ServerClearMatch()
+        {
+            if (!IsServer) return;
+            matchOver.Value = false;
+            resultsUntil.Value = 0;
+            matchStart.Value = 0;
+            matchEnd.Value = 0;
+        }
+
+        /// <summary>Server: a map has finished loading; start the countdown, then the match clock.</summary>
         public void ServerBeginMatch()
         {
             if (!IsServer) return;
@@ -130,7 +224,9 @@ namespace GravityPortals
             overtime.Value = false;
             winner.Value = NoWinner;
             resultsUntil.Value = 0;
-            matchEnd.Value = Mode == GameMode.Deathmatch && timeLimit.Value > 0 ? ServerNow + timeLimit.Value * 60.0 : 0;
+            double start = ServerNow + GameModes.CountdownSeconds;
+            matchStart.Value = start;
+            matchEnd.Value = Mode == GameMode.Deathmatch && timeLimit.Value > 0 ? start + timeLimit.Value * 60.0 : 0;
         }
 
         /// <summary>Server: someone's score changed; end the match if they reached the kill limit
@@ -146,7 +242,9 @@ namespace GravityPortals
 
         void Update()
         {
-            if (!IsServer || !IsDeathmatch) return;
+            if (!IsServer) return;
+            if (MapList.InMenu) { ServerUpdatePhase(); return; }
+            if (!IsDeathmatch) return;
             if (matchOver.Value)
             {
                 if (resultsUntil.Value > 0 && ServerNow >= resultsUntil.Value)
@@ -202,7 +300,6 @@ namespace GravityPortals
             Instance = this;
             if (GetComponent<MatchHud>() == null) gameObject.AddComponent<MatchHud>();
             if (!IsServer) return;
-            mode.Value = (byte)Mathf.Clamp(PlayerPrefs.GetInt(ModeKey, (int)GameMode.FreePlay), 0, GameModes.All.Length - 1);
             killLimit.Value = PlayerPrefs.GetInt(KillLimitKey, GameModes.DefaultKillLimit);
             timeLimit.Value = PlayerPrefs.GetInt(TimeLimitKey, GameModes.DefaultTimeLimit);
             if (killLimit.Value == 0 && timeLimit.Value == 0) killLimit.Value = GameModes.DefaultKillLimit;
@@ -223,7 +320,7 @@ namespace GravityPortals
         void AddMember(ulong clientId)
         {
             for (int i = 0; i < members.Count; i++) if (members[i].ClientId == clientId) return;
-            members.Add(new LobbyMember { ClientId = clientId, Name = ConnectionApproval.NameOf(clientId), Vote = -1 });
+            members.Add(new LobbyMember { ClientId = clientId, Name = ConnectionApproval.NameOf(clientId), Vote = -1, ModeVote = -1 });
         }
 
         void RemoveMember(ulong clientId)
@@ -233,13 +330,43 @@ namespace GravityPortals
             ConnectionApproval.Forget(clientId);
         }
 
-        /// <summary>Anyone: vote for a map (index into MapList.All). Voting again changes your vote.</summary>
+        /// <summary>Anyone, during the mode vote: vote for a game mode (-1 takes your vote back).</summary>
+        public void VoteMode(int gameMode) => VoteModeRpc(gameMode);
+
+        [Rpc(SendTo.Server)]
+        void VoteModeRpc(int gameMode, RpcParams rpcParams = default)
+        {
+            if (Phase != LobbyPhase.ModeVote || gameMode < -1 || gameMode >= GameModes.All.Length) return;
+            ulong sender = rpcParams.Receive.SenderClientId;
+            for (int i = 0; i < members.Count; i++)
+            {
+                if (members[i].ClientId != sender) continue;
+                var m = members[i];
+                m.ModeVote = gameMode;
+                members[i] = m;
+            }
+        }
+
+        public int ModeVotesFor(GameMode gameMode)
+        {
+            int n = 0;
+            for (int i = 0; i < members.Count; i++) if (members[i].ModeVote == (int)gameMode) n++;
+            return n;
+        }
+
+        public int ModeVoteOf(ulong clientId)
+        {
+            for (int i = 0; i < members.Count; i++) if (members[i].ClientId == clientId) return members[i].ModeVote;
+            return -1;
+        }
+
+        /// <summary>Anyone, during the stage vote: vote for a map (index into MapList.All). Voting again changes your vote.</summary>
         public void Vote(int mapIndex) => VoteRpc(mapIndex);
 
         [Rpc(SendTo.Server)]
         void VoteRpc(int mapIndex, RpcParams rpcParams = default)
         {
-            if (mapIndex < -1 || mapIndex >= MapList.All.Count) return;
+            if (Phase != LobbyPhase.StageVote || mapIndex < -1 || mapIndex >= MapList.All.Count) return;
             ulong sender = rpcParams.Receive.SenderClientId;
             for (int i = 0; i < members.Count; i++)
             {
@@ -263,31 +390,17 @@ namespace GravityPortals
             return -1;
         }
 
-        /// <summary>The winning map: most votes; ties go to the host's pick if it's among them,
-        /// otherwise a random one of the tied maps. No votes at all: a random map.</summary>
-        public int PickWinner()
-        {
-            int best = -1;
-            var tied = new List<int>();
-            for (int map = 0; map < MapList.All.Count; map++)
-            {
-                int v = VotesFor(map);
-                if (v == 0) continue;
-                if (v > best) { best = v; tied.Clear(); }
-                if (v == best) tied.Add(map);
-            }
-            if (tied.Count == 0) return UnityEngine.Random.Range(0, MapList.All.Count);
-            int hostVote = VoteOf(NetworkManager.ServerClientId);
-            return tied.Contains(hostVote) ? hostVote : tied[UnityEngine.Random.Range(0, tied.Count)];
-        }
+        /// <summary>The winning map: most votes; ties go to a random one of the tied maps. No votes at all: a random map.</summary>
+        public int PickWinner() => PickTied(MapList.All.Count, VotesFor);
 
-        /// <summary>Server: clear everyone's vote (after a match starts).</summary>
+        /// <summary>Server: clear everyone's mode and stage votes.</summary>
         public void ClearVotes()
         {
             for (int i = 0; i < members.Count; i++)
             {
                 var m = members[i];
                 m.Vote = -1;
+                m.ModeVote = -1;
                 members[i] = m;
             }
         }
