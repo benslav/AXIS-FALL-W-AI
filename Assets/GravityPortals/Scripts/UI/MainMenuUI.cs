@@ -136,7 +136,7 @@ namespace GravityPortals
         {
             var lobby = LobbyState.Instance;
             var manager = flow.Manager;
-            var r = new Rect((w - 760) / 2f, h * 0.27f, 760, Mathf.Min(520, h * 0.68f));
+            var r = new Rect((w - 760) / 2f, h * 0.24f, 760, Mathf.Min(580, h * 0.72f));
             MenuStyles.Panel(r);
 
             if (lobby == null)
@@ -157,7 +157,7 @@ namespace GravityPortals
             GUILayout.Label("Invite friends by sending them this code; they enter it under Join lobby.", MenuStyles.Rich);
             GUILayout.EndArea();
 
-            float top = r.y + 96, colH = r.height - 96 - 76;
+            float top = r.y + 96, colH = r.height - 96 - 76 - 52;
 
             // Players
             GUILayout.BeginArea(new Rect(r.x + 24, top, 300, colH));
@@ -174,6 +174,8 @@ namespace GravityPortals
 
             // Map vote
             GUILayout.BeginArea(new Rect(r.x + 350, top, r.width - 374, colH));
+            if (!string.IsNullOrEmpty(lobby.LastResult))
+                GUILayout.Label($"<color=#ffd860>Last match: {lobby.LastResult}</color>", MenuStyles.Rich);
             GUILayout.Label("<b>Vote for a map</b>", MenuStyles.PanelLabel);
             int myVote = lobby.VoteOf(manager.LocalClientId);
             for (int i = 0; i < MapList.All.Count; i++)
@@ -184,6 +186,8 @@ namespace GravityPortals
                     lobby.Vote(i == myVote ? -1 : i);
             }
             GUILayout.EndArea();
+
+            ModeRow(lobby, manager.IsServer, new Rect(r.x + 24, r.yMax - 64 - 52, r.width - 48, 44));
 
             // Footer
             GUILayout.BeginArea(new Rect(r.x + 24, r.yMax - 64, r.width - 48, 50));
@@ -197,6 +201,48 @@ namespace GravityPortals
             else
             {
                 GUILayout.Label("Waiting for the host to start...", MenuStyles.PanelLabel);
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.EndArea();
+        }
+
+        /// <summary>Game mode and its limits: buttons for the host, a summary for everyone else.</summary>
+        static void ModeRow(LobbyState lobby, bool host, Rect area)
+        {
+            bool dm = lobby.Mode == GameMode.Deathmatch;
+            string kills = "Kills: " + GameModes.LimitText(lobby.KillLimit, "");
+            string time = "Time: " + GameModes.LimitText(lobby.TimeLimit, "min");
+            GUILayout.BeginArea(area);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("<b>Mode</b>", MenuStyles.PanelLabel, GUILayout.Width(62));
+            if (!host)
+            {
+                string dmText = (lobby.KillLimit > 0 ? $"first to {lobby.KillLimit} kills" : "no kill limit") + ", " +
+                                (lobby.TimeLimit > 0 ? $"{lobby.TimeLimit} min" : "no time limit");
+                GUILayout.Label(dm ? $"<b>Deathmatch</b>   {dmText}" : "<b>Free play</b>   no score limit, no end",
+                    MenuStyles.PanelLabel);
+            }
+            else
+            {
+                var small = new GUIStyle(MenuStyles.Button) { fontSize = 15 };
+                foreach (var m in GameModes.All)
+                {
+                    string label = m == lobby.Mode ? $"<color=#7fe8ff>> {GameModes.Name(m)}</color>" : GameModes.Name(m);
+                    if (GUILayout.Button(label, small, GUILayout.Width(132))) lobby.ServerSetMode(m);
+                }
+                if (dm)
+                {
+                    GUILayout.Space(10);
+                    if (GUILayout.Button("<", small, GUILayout.Width(30))) lobby.ServerCycleKillLimit(-1);
+                    GUILayout.Label(kills, new GUIStyle(MenuStyles.Rich) { alignment = TextAnchor.MiddleCenter, wordWrap = false },
+                        GUILayout.Width(84), GUILayout.Height(40));
+                    if (GUILayout.Button(">", small, GUILayout.Width(30))) lobby.ServerCycleKillLimit(1);
+                    GUILayout.Space(6);
+                    if (GUILayout.Button("<", small, GUILayout.Width(30))) lobby.ServerCycleTimeLimit(-1);
+                    GUILayout.Label(time, new GUIStyle(MenuStyles.Rich) { alignment = TextAnchor.MiddleCenter, wordWrap = false },
+                        GUILayout.Width(100), GUILayout.Height(40));
+                    if (GUILayout.Button(">", small, GUILayout.Width(30))) lobby.ServerCycleTimeLimit(1);
+                }
             }
             GUILayout.EndHorizontal();
             GUILayout.EndArea();

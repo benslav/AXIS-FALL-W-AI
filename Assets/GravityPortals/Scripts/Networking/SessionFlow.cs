@@ -98,6 +98,7 @@ namespace GravityPortals
             if (!manager.IsServer || LobbyState.Instance == null || MapList.All.Count == 0) return;
             int map = LobbyState.Instance.PickWinner();
             LobbyState.Instance.ClearVotes();
+            LobbyState.Instance.ServerBeginMatch(); // clear the last match's result before the map loads (restarted on load)
             manager.SceneManager.LoadScene(MapList.All[map].scene, LoadSceneMode.Single);
         }
 
@@ -135,6 +136,7 @@ namespace GravityPortals
         void OnSceneLoaded(string sceneName, LoadSceneMode mode, List<ulong> loaded, List<ulong> timedOut)
         {
             if (!manager.IsServer || sceneName == MapList.MenuScene) return;
+            if (LobbyState.Instance != null) LobbyState.Instance.ServerBeginMatch(); // deathmatch clock starts now
             foreach (var clientId in loaded) SpawnPlayer(clientId);
             SpawnCrates();
         }

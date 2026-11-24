@@ -59,6 +59,8 @@ namespace GravityPortals
         readonly NetworkVariable<bool> alive = new NetworkVariable<bool>(true);
         readonly NetworkVariable<int> kills = new NetworkVariable<int>();
         readonly NetworkVariable<int> deaths = new NetworkVariable<int>();
+        // Deathmatch score: kills minus suicides (yourself, your own explosives, the void with nobody to credit).
+        readonly NetworkVariable<int> score = new NetworkVariable<int>();
         readonly NetworkVariable<byte> weapon = new NetworkVariable<byte>(0,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
 
@@ -92,6 +94,8 @@ namespace GravityPortals
         public int Health => health.Value;
         public int Kills => kills.Value;
         public int Deaths => deaths.Value;
+        public int Score => score.Value;
+        public static IReadOnlyList<PlayerCombat> All => all;
         public NetworkGravityPlayer Net => net;
 
         void Awake()
@@ -183,7 +187,7 @@ namespace GravityPortals
         {
             if (!IsOwner || !IsSpawned) return;
             damageFlash = Mathf.MoveTowards(damageFlash, 0f, Time.deltaTime * 1.5f);
-            if (!alive.Value) { SetScoped(false); return; }
+            if (!alive.Value || LobbyState.MatchOver) { SetScoped(false); return; }
 
             bool locked = Cursor.lockState == CursorLockMode.Locked;
 
@@ -316,7 +320,7 @@ namespace GravityPortals
         [Rpc(SendTo.Server)]
         void FireRpc(byte weaponIndex, Vector3 origin, Vector3 direction, RpcParams rpcParams = default)
         {
-            if (rpcParams.Receive.SenderClientId != OwnerClientId || !alive.Value) return;
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || !alive.Value || LobbyState.MatchOver) return;
             if (weaponIndex >= WeaponDefs.All.Length || direction.sqrMagnitude < 0.5f) return;
             var def = WeaponDefs.All[weaponIndex];
             double now = Time.timeAsDouble;
@@ -450,6 +454,7 @@ namespace GravityPortals
         void ThrowRpc(Vector3 origin, Vector3 direction, RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId || !alive.Value || grenadePrefab == null) return;
+            if (LobbyState.MatchOver) return;
             if (direction.sqrMagnitude < 0.5f || serverGrenades <= 0) return;
             double now = Time.timeAsDouble;
             if (now < serverNextThrow - 0.1) return; // a little slack for network bunching
@@ -618,7 +623,7 @@ namespace GravityPortals
         public void ServerDamage(int amount, ulong attackerClientId, Vector3 direction, bool headshot, int weaponIndex)
         {
             if (!IsServer || !alive.Value || amount <= 0) return;
-            if (Time.time < protectedUntil) return;
+            if (Time.time < protectedUntil || LobbyState.MatchOver) return; // nobody gets hurt once a deathmatch is decided
 
             health.Value = Mathf.Max(0, health.Value - amount);
             lastDamageTime = Time.time; // regen waits regenDelay after the latest hit
@@ -742,11 +747,17 @@ namespace GravityPortals
         void ServerDie(PlayerCombat attacker, int weaponIndex, bool headshot, bool fell = false, bool crushed = false)
         {
             alive.Value = false;
-            deaths.Value++;
-            if (attacker != null && attacker != this) attacker.kills.Value++;
+            bool scoring = !LobbyState.MatchOver; // a void fall during the results still respawns you, but doesn't count
+            if (scoring)
+            {
+                deaths.Value++;
+                if (attacker != null && attacker != this) { attacker.kills.Value++; attacker.score.Value++; }
+                else if (!crushed) score.Value--; // suicide; being crushed by the Turning Cube isn't your own doing
+            }
             KillFeedRpc(attacker != null ? attacker.OwnerClientId : OwnerClientId, OwnerClientId, (byte)weaponIndex, headshot, fell, crushed);
             lastAttacker = null;
             StartCoroutine(RespawnAfterDelay());
+            if (scoring && LobbyState.Instance != null) LobbyState.Instance.ServerScoreChanged();
         }
 
         IEnumerator RespawnAfterDelay()
@@ -764,7 +775,7 @@ namespace GravityPortals
         [Rpc(SendTo.Server)]
         void SelfDestructRpc(RpcParams rpcParams = default)
         {
-            if (rpcParams.Receive.SenderClientId != OwnerClientId || !alive.Value) return;
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || !alive.Value || LobbyState.MatchOver) return;
             health.Value = 0;
             ServerDie(this, current, false);
         }
@@ -1002,33 +1013,42 @@ namespace GravityPortals
                 y += 20f;
             }
 
-            if (Input.GetKey(KeyCode.Tab)) DrawScoreboard();
+            if (Input.GetKey(KeyCode.Tab) && !LobbyState.MatchOver) DrawScoreboard(Screen.height * 0.25f);
         }
 
-        void DrawScoreboard()
+        /// <summary>Everyone's kills and deaths (and score in a deathmatch), best first, centred from
+        /// <paramref name="top"/>. Also drawn on the deathmatch results screen.</summary>
+        public static void DrawScoreboard(float top)
         {
+            bool dm = LobbyState.IsDeathmatch;
             var players = new List<PlayerCombat>(all);
-            players.Sort((a, b) => b.kills.Value != a.kills.Value
-                ? b.kills.Value.CompareTo(a.kills.Value)
-                : a.deaths.Value.CompareTo(b.deaths.Value));
+            players.Sort((a, b) =>
+            {
+                if (dm && a.score.Value != b.score.Value) return b.score.Value.CompareTo(a.score.Value);
+                if (a.kills.Value != b.kills.Value) return b.kills.Value.CompareTo(a.kills.Value);
+                return a.deaths.Value.CompareTo(b.deaths.Value);
+            });
 
-            float w = 360f, rowH = 24f, hgt = 50f + rowH * players.Count;
-            var area = new Rect((Screen.width - w) * 0.5f, Screen.height * 0.25f, w, hgt);
+            float x0 = dm ? 290f : 220f;
+            float w = x0 + 140f, rowH = 24f, hgt = 50f + rowH * players.Count;
+            var area = new Rect((Screen.width - w) * 0.5f, top, w, hgt);
             GUI.color = new Color(0f, 0f, 0f, 0.75f);
             GUI.DrawTexture(area, Texture2D.whiteTexture);
             GUI.color = Color.white;
             var head = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold };
             GUI.Label(new Rect(area.x + 14, area.y + 10, 200, rowH), "Player", head);
-            GUI.Label(new Rect(area.x + 220, area.y + 10, 60, rowH), "Kills", head);
-            GUI.Label(new Rect(area.x + 285, area.y + 10, 60, rowH), "Deaths", head);
+            if (dm) GUI.Label(new Rect(area.x + 220, area.y + 10, 60, rowH), "Score", head);
+            GUI.Label(new Rect(area.x + x0, area.y + 10, 60, rowH), "Kills", head);
+            GUI.Label(new Rect(area.x + x0 + 65, area.y + 10, 60, rowH), "Deaths", head);
             for (int i = 0; i < players.Count; i++)
             {
                 var p = players[i];
                 float y = area.y + 38 + rowH * i;
                 GUI.color = p.IsOwner ? new Color(0.5f, 1f, 0.9f) : Color.white;
                 GUI.Label(new Rect(area.x + 14, y, 200, rowH), p.DisplayName + (p.alive.Value ? "" : "  (dead)"));
-                GUI.Label(new Rect(area.x + 220, y, 60, rowH), p.kills.Value.ToString());
-                GUI.Label(new Rect(area.x + 285, y, 60, rowH), p.deaths.Value.ToString());
+                if (dm) GUI.Label(new Rect(area.x + 220, y, 60, rowH), p.score.Value.ToString(), head);
+                GUI.Label(new Rect(area.x + x0, y, 60, rowH), p.kills.Value.ToString());
+                GUI.Label(new Rect(area.x + x0 + 65, y, 60, rowH), p.deaths.Value.ToString());
             }
             GUI.color = Color.white;
         }
