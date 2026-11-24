@@ -16,7 +16,7 @@ public static class TesseractBuilder
 {
     const string ScenePath = "Assets/GravityPortals/Scenes/TheTesseract.unity";
     const string VersionKey = "ClaudeTest.TheTesseract.Version";
-    const int Version = 4; // 1: greybox rooms and all 24 doors; 2: rounded edges, walk onto any wall; 3: crates, grenades, sound through doors; 4: colours, glow, recursion, teams, hill
+    const int Version = 5; // 1: greybox rooms and all 24 doors; 2: rounded edges, walk onto any wall; 3: crates, grenades, sound through doors; 4: colours, glow, recursion, teams, hill; 5: 26 m rooms with cover and floating blocks
     const string MeshPath = "Assets/GravityPortals/Meshes/TheTesseractGeometry.asset";
     const string SettingsFolder = "Assets/GravityPortals/Settings";
     const string SettingsPath = SettingsFolder + "/TesseractSettings.asset";
@@ -80,6 +80,9 @@ public static class TesseractBuilder
             materials[TesseractLayout.MatWall(r)] = GravityArenaBuilder.LitMaterial($"Tesseract {room.Name} Wall",
                 Color.Lerp(new Color(0.55f, 0.55f, 0.58f), room.Color, 0.6f), grid, Vector2.one * (config.roomSize * 0.5f));
             materials[TesseractLayout.MatGlow(r)] = GravityArenaBuilder.EmissiveMaterial($"Tesseract {room.Name} Glow", room.Color * 2.6f);
+            // Cover and floating blocks: a darker shade, so they stand out against the walls.
+            materials[TesseractLayout.MatCover(r)] = GravityArenaBuilder.LitMaterial($"Tesseract {room.Name} Cover",
+                Color.Lerp(new Color(0.18f, 0.18f, 0.2f), room.Color, 0.45f), grid, new Vector2(2f, 2f));
         }
         materials[TesseractLayout.MatBeacon] = GravityArenaBuilder.EmissiveMaterial("Tesseract Beacon",
             TesseractLayout.Rooms[TesseractLayout.RoomIndex(TesseractLayout.HillRoom)].Color * 4f);

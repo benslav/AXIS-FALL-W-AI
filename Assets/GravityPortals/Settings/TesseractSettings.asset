@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: TesseractSettings
   m_EditorClassIdentifier: Assembly-CSharp::GravityPortals.TesseractSettings
   config:
-    roomSize: 20
+    roomSize: 26
     doorWidth: 4
     doorHeight: 4.5
     wallThickness: 1

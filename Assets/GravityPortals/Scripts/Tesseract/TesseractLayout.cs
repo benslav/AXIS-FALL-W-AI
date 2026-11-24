@@ -10,7 +10,7 @@ namespace GravityPortals
     public sealed class TesseractConfig
     {
         [Tooltip("Inside size of every room (they are all cubes), metres.")]
-        public float roomSize = 20f;
+        public float roomSize = 26f;
         [Tooltip("Door width, along the room edge it stands on, metres.")]
         public float doorWidth = 4f;
         [Tooltip("Door height, from the room edge it stands on into its face, metres.")]
@@ -129,7 +129,9 @@ namespace GravityPortals
         /// <summary>Glowing trim in a room's colour: its curved edges, and the surrounds of the doors leading to it.</summary>
         public static int MatGlow(int room) => Rooms.Length + room;
         public const int MatBeacon = 16;
-        public static int MaterialCount => 17;
+        /// <summary>Cover and floating blocks: a darker shade of the room's colour.</summary>
+        public static int MatCover(int room) => 17 + room;
+        public static int MaterialCount => 25;
 
         public const string SpawnRoom = "Shell";
         /// <summary>Teams will spawn on these two opposite faces of the Shell (for now everyone does).</summary>
@@ -312,7 +314,139 @@ namespace GravityPortals
             for (int r = 0; r < Rooms.Length; r++) Curves(layout, r, doors, c);
             Spawns(layout, doors, c);
             Crates(layout, doors, c);
+            var rng = new System.Random(FurnitureSeed);
+            for (int r = 0; r < Rooms.Length; r++) Furnish(layout, r, doors, c, rng);
             return layout;
+        }
+
+        // ------------------------------------------------------------------ furniture
+
+        /// <summary>Fixed, so every build (and every machine) gets the same furniture.</summary>
+        public const int FurnitureSeed = 4242;
+        public const int CoverPerFace = 5;
+        /// <summary>Nothing on a face stands taller than this (well inside the curved edges' reach).</summary>
+        public const float MaxCoverHeight = 2.6f;
+
+        /// <summary>A box in a room's own coordinates (relative to its centre).</summary>
+        struct LocalBox
+        {
+            public Vector3 Min, Max;
+            public LocalBox(Vector3 centre, Vector3 size) { Min = centre - size * 0.5f; Max = centre + size * 0.5f; }
+            public bool Overlaps(LocalBox o, float gap) =>
+                Min.x - gap < o.Max.x && o.Min.x - gap < Max.x &&
+                Min.y - gap < o.Max.y && o.Min.y - gap < Max.y &&
+                Min.z - gap < o.Max.z && o.Min.z - gap < Max.z;
+        }
+
+        /// <summary>Cover kinds: (length, width, height). Steps and low walls you can jump onto
+        /// (players jump about 1.8 m), crates waist to head high, pillars you can't.</summary>
+        static readonly Vector3[] CoverKinds =
+        {
+            new Vector3(4.5f, 0.6f, 1.2f),  // low wall
+            new Vector3(3f, 0.6f, 1.2f),    // short wall
+            new Vector3(2.5f, 2.5f, 0.9f),  // step
+            new Vector3(2f, 2f, 1.6f),      // crate
+            new Vector3(1.4f, 1.4f, 2.6f),  // pillar
+            new Vector3(3.5f, 2f, 0.6f),    // ledge
+        };
+
+        /// <summary>
+        /// Fills a room: cover on all six faces (each face is a floor for someone), and a few blocks
+        /// floating in the open middle (land on any side of one: its side facing away from your
+        /// floor is its top for you). Everything keeps out of every door's path: the door-wide
+        /// column from each door straight across the room against its floor, which is where you walk
+        /// up to it, walk out of it and fall across after dropping through it. Also clear of spawns,
+        /// crates and the curved edges.
+        /// </summary>
+        static void Furnish(PavilionLayout layout, int room, List<Door> doors, TesseractConfig c, System.Random rng)
+        {
+            Vector3 o = Centre(room, c);
+            float h = c.Half, s = h - c.edgeRadius;
+            var keepOut = new List<LocalBox>();
+            foreach (var d in doors)
+                if (d.Room == room) keepOut.Add(DoorColumn(d, room, c));
+            foreach (var sp in layout.Spawns)
+                if ((sp.Position - o).sqrMagnitude < h * h * 4f) keepOut.Add(new LocalBox(sp.Position - o, Vector3.one * 4.4f));
+            foreach (var p in layout.Props)
+                if ((p.Position - o).sqrMagnitude < h * h * 4f) keepOut.Add(new LocalBox(p.Position - o, Vector3.one * 2.8f));
+            if (Rooms[room].Name == HillRoom) keepOut.Add(new LocalBox(Vector3.zero, Vector3.one * 6f)); // the beacon
+
+            var placed = new List<LocalBox>();
+            string name = Rooms[room].Name;
+            int mat = MatCover(room);
+
+            // Cover on every face, kept to its flat middle.
+            for (int axis = 0; axis < 3; axis++)
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    Vector3 n = WorldAxes[axis] * sign, t1 = WorldAxes[(axis + 1) % 3], t2 = WorldAxes[(axis + 2) % 3];
+                    int count = 0;
+                    for (int tries = 0; tries < 120 && count < CoverPerFace; tries++)
+                    {
+                        Vector3 kind = CoverKinds[rng.Next(CoverKinds.Length)];
+                        bool swap = rng.Next(2) == 0;
+                        float a = swap ? kind.y : kind.x, b = swap ? kind.x : kind.y, height = kind.z;
+                        float limit = s - 0.3f;
+                        float u = Range(rng, -limit + a * 0.5f, limit - a * 0.5f), v = Range(rng, -limit + b * 0.5f, limit - b * 0.5f);
+                        Vector3 centre = n * (h - height * 0.5f) + t1 * u + t2 * v;
+                        Vector3 size = t1 * a + t2 * b + Abs(n) * height;
+                        var box = new LocalBox(centre, size);
+                        if (Blocked(box, keepOut, 0f) || Blocked(box, placed, 1.2f)) continue;
+                        placed.Add(box);
+                        AddSolid(layout, $"{name} cover", o + centre, size, mat);
+                        count++;
+                    }
+                }
+
+            // A few blocks floating in the middle, out of reach of every face's pull and every door's path.
+            int floating = Rooms[room].Name == HillRoom ? 4 : 3;
+            float middle = h - c.doorHeight - 2f;
+            for (int tries = 0, count = 0; tries < 120 && count < floating; tries++)
+            {
+                Vector3 size = rng.Next(2) == 0 ? Vector3.one * 2.2f : Slab(rng.Next(3), 3.2f, 0.7f);
+                Vector3 centre = new Vector3(
+                    Range(rng, -middle + size.x * 0.5f, middle - size.x * 0.5f),
+                    Range(rng, -middle + size.y * 0.5f, middle - size.y * 0.5f),
+                    Range(rng, -middle + size.z * 0.5f, middle - size.z * 0.5f));
+                var box = new LocalBox(centre, size);
+                if (Blocked(box, keepOut, 0f) || Blocked(box, placed, 2.5f)) continue;
+                placed.Add(box);
+                AddSolid(layout, $"{name} floating block", o + centre, size, mat);
+                count++;
+            }
+        }
+
+        /// <summary>The space a door's traffic needs: door-wide (plus room to pass) from wall to wall
+        /// straight across the room, from its floor up past the top of the door.</summary>
+        static LocalBox DoorColumn(Door d, int room, TesseractConfig c)
+        {
+            float h = c.Half;
+            Vector3 face = -d.Normal, floor = FaceDir(room, d.Floor), side = Abs(Vector3.Cross(face, floor));
+            float halfWide = c.doorWidth * 0.5f + 1.3f;
+            // Across the whole room along the door's normal, door-wide sideways, and from the floor up.
+            Vector3 centre = floor * (h - (c.doorHeight + 1f) * 0.5f);
+            Vector3 size = Abs(face) * c.roomSize + side * (2f * halfWide) + Abs(floor) * (c.doorHeight + 1f);
+            return new LocalBox(centre, size);
+        }
+
+        static bool Blocked(LocalBox box, List<LocalBox> others, float gap)
+        {
+            foreach (var o in others) if (box.Overlaps(o, gap)) return true;
+            return false;
+        }
+
+        static float Range(System.Random rng, float lo, float hi) => hi <= lo ? (lo + hi) * 0.5f : lo + (float)rng.NextDouble() * (hi - lo);
+
+        static Vector3 Slab(int thinAxis, float wide, float thin) =>
+            new Vector3(thinAxis == 0 ? thin : wide, thinAxis == 1 ? thin : wide, thinAxis == 2 ? thin : wide);
+
+        static void AddSolid(PavilionLayout layout, string name, Vector3 centre, Vector3 size, int mat)
+        {
+            layout.Boxes.Add(new PavilionBox
+            {
+                Name = name, Center = centre, Size = size, Rotation = Quaternion.identity,
+                Material = (PavilionMat)mat, Collide = true, Visible = true,
+            });
         }
 
         public const string HillRoom = "Core";
@@ -974,6 +1108,31 @@ namespace GravityPortals
             }
             if (layout.Spawns.Count < 8) problems.Add($"Only {layout.Spawns.Count} spawns fit clear of the doors.");
 
+            // Nothing solid in the way: walking up to every door on its floor, the fall across the
+            // room after dropping through every door, and standing at every spawn and crate spot.
+            foreach (var d in doors)
+            {
+                Vector3 o = Centre(d.Room, c), face = -d.Normal, floor = FaceDir(d.Room, d.Floor);
+                string label = $"{Rooms[d.Room].Name} to {Rooms[d.Target].Name}";
+                for (float x = -c.Half + 1f; x <= c.Half - 0.6f; x += 0.5f)
+                    if (BodyBlocked(boxes, o + floor * (c.Half - BodyHeight) + face * x, -floor))
+                    { problems.Add($"{label}: something solid is in the way walking up to it across its floor."); break; }
+                var e = doors[d.Link];
+                for (float x = 1f; x <= c.roomSize - BodyHeight; x += 0.5f) // from a body's height out of the exit
+                    if (BodyBlocked(boxes, e.Position + e.Normal * x, -e.Normal))
+                    { problems.Add($"{label}: something solid is in the way of the fall after dropping through it."); break; }
+            }
+            foreach (var s in layout.Spawns)
+                if (BodyBlocked(boxes, s.Position, s.Rotation * Vector3.up)) problems.Add($"A spawn at {s.Position} is blocked by something solid.");
+            foreach (var p in layout.Props)
+                foreach (var b in boxes)
+                {
+                    if (!b.Collide) continue;
+                    Vector3 dd = p.Position - b.Center, s2 = b.Size * 0.5f + Vector3.one * 0.42f;
+                    if (Mathf.Abs(dd.x) < s2.x && Mathf.Abs(dd.y) < s2.y && Mathf.Abs(dd.z) < s2.z)
+                    { problems.Add($"The crate spot at {p.Position} is inside {b.Name}."); break; }
+                }
+
             // Teams: the same number of spawns on each of the Shell's two spawn faces, and no others.
             var perTeam = new int[SpawnFaces.Length];
             foreach (var s in layout.Spawns)
@@ -1026,6 +1185,23 @@ namespace GravityPortals
                     }
                 }
             }
+        }
+
+        /// <summary>Would a standing player (three spheres up their body) touch anything solid?</summary>
+        static bool BodyBlocked(List<PavilionBox> boxes, Vector3 p, Vector3 up)
+        {
+            foreach (var b in boxes)
+            {
+                if (!b.Collide) continue;
+                Vector3 half = b.Size * 0.5f;
+                foreach (float k in new[] { -0.5f, 0f, 0.5f })
+                {
+                    Vector3 d = p + up * k - b.Center;
+                    float dx = Mathf.Max(0f, Mathf.Abs(d.x) - half.x), dy = Mathf.Max(0f, Mathf.Abs(d.y) - half.y), dz = Mathf.Max(0f, Mathf.Abs(d.z) - half.z);
+                    if (dx * dx + dy * dy + dz * dz < 0.38f * 0.38f) return true; // (standing on a floor just touches it)
+                }
+            }
+            return false;
         }
 
         static bool InsideAny(List<PavilionBox> boxes, Vector3 p)
