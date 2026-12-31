@@ -11,7 +11,15 @@ namespace GravityPortals
     {
         const string PrefKey = "GravityPortals.ShowFps";
 
-        bool show;
+        static bool show;
+
+        /// <summary>Shown or hidden (F3, or Settings).</summary>
+        public static bool Visible
+        {
+            get => show;
+            set { show = value; PlayerPrefs.SetInt(PrefKey, value ? 1 : 0); }
+        }
+
         int frames;
         float elapsed, fps, ms, worstMs, worstThisWindow;
         GUIStyle style;
@@ -30,10 +38,7 @@ namespace GravityPortals
         void Update()
         {
             if (Input.GetKeyDown(KeyCode.F3))
-            {
-                show = !show;
-                PlayerPrefs.SetInt(PrefKey, show ? 1 : 0);
-            }
+                Visible = !show;
 
             float dt = Time.unscaledDeltaTime;
             frames++;

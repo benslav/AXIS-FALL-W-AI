@@ -60,76 +60,104 @@ namespace GravityPortals
                 return;
             }
 
+            if (PadKeyboard.IsOpen && !flow.InSession) { PadKeyboard.Draw(w, h); return; }
             if (flow.InSession) LobbyScreen(flow, w, h);
             else if (screen == Screen.Settings) SettingsScreen(w, h);
             else MainScreen(flow, w, h);
+            PadMenu.End();
+            if (GamepadInput.UsingPad)
+                GUI.Label(new Rect(16, h - 30, 500, 24), "<color=#9aa>D-pad / left stick: move    A: select    B: back</color>", MenuStyles.Rich);
+        }
+
+        void OpenMain() { PlayerPrefs.Save(); screen = Screen.Main; }
+
+        static void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         // ------------------------------------------------------------------ screens
 
         void MainScreen(SessionFlow flow, float w, float h)
         {
+            PadMenu.Begin("main", null, "Create lobby");
             var r = new Rect((w - 380) / 2f, h * 0.3f, 380, 420);
             MenuStyles.Panel(r);
             GUILayout.BeginArea(new Rect(r.x + 24, r.y + 20, r.width - 48, r.height - 40));
 
             GUILayout.Label("Your name", MenuStyles.Rich);
-            string edited = GUILayout.TextField(nameInput, 16, MenuStyles.Field);
+            string edited = PadMenu.TextField(nameInput, 16, MenuStyles.Field, "name", "Your name",
+                t => { nameInput = t; ConnectionApproval.LocalName = t; });
             if (edited != nameInput) { nameInput = edited; ConnectionApproval.LocalName = edited; }
             GUILayout.Space(14);
 
             GUI.enabled = !flow.Busy;
-            if (GUILayout.Button("Create lobby", MenuStyles.Big)) flow.CreateLobby();
+            PadMenu.Button("Create lobby", MenuStyles.Big, flow.CreateLobby);
             GUILayout.Space(10);
             GUILayout.BeginHorizontal();
-            codeInput = GUILayout.TextField(codeInput, 12, MenuStyles.Field, GUILayout.Width(170)).ToUpperInvariant();
-            if (GUILayout.Button("Join lobby", MenuStyles.Button)) flow.JoinLobby(codeInput);
+            codeInput = PadMenu.TextField(codeInput, 12, MenuStyles.Field, "code", "Lobby code",
+                t => codeInput = t.ToUpperInvariant(), GUILayout.Width(170)).ToUpperInvariant();
+            PadMenu.Button("Join lobby", MenuStyles.Button, () => flow.JoinLobby(codeInput));
             GUILayout.EndHorizontal();
             GUI.enabled = true;
 
             GUILayout.Space(14);
-            if (GUILayout.Button("Settings", MenuStyles.Button)) screen = Screen.Settings;
-            if (GUILayout.Button("Quit", MenuStyles.Button))
-            {
-#if UNITY_EDITOR
-                UnityEditor.EditorApplication.isPlaying = false;
-#else
-                Application.Quit();
-#endif
-            }
+            PadMenu.Button("Settings", MenuStyles.Button, () => screen = Screen.Settings);
+            PadMenu.Button("Quit", MenuStyles.Button, Quit);
             if (!string.IsNullOrEmpty(flow.Message)) { GUILayout.Space(8); GUILayout.Label(flow.Message, MenuStyles.Rich); }
             GUILayout.EndArea();
         }
 
         void SettingsScreen(float w, float h)
         {
-            var r = new Rect((w - 420) / 2f, h * 0.3f, 420, 330);
+            PadMenu.Begin("settings", OpenMain, "sensitivity");
+            var r = new Rect((w - 780) / 2f, h * 0.3f, 780, 390);
             MenuStyles.Panel(r);
-            GUILayout.BeginArea(new Rect(r.x + 24, r.y + 20, r.width - 48, r.height - 40));
+            var toggle = new GUIStyle(GUI.skin.toggle) { fontSize = 16 };
+            GUILayout.BeginArea(new Rect(r.x + 24, r.y + 20, 342, r.height - 40));
             GUILayout.Label("<size=22><b>Settings</b></size>", MenuStyles.Rich);
             GUILayout.Space(10);
 
             float sens = PlayerPrefs.GetFloat(SensitivityKey, 2f);
             GUILayout.Label($"Mouse sensitivity: {sens:0.0}", MenuStyles.Rich);
-            float newSens = GUILayout.HorizontalSlider(sens, 0.2f, 6f);
-            if (!Mathf.Approximately(newSens, sens)) PlayerPrefs.SetFloat(SensitivityKey, newSens);
+            PadMenu.Slider(sens, 0.2f, 6f, 0.1f, "sensitivity", v => PlayerPrefs.SetFloat(SensitivityKey, v));
             GUILayout.Space(12);
 
             float vol = PlayerPrefs.GetFloat(VolumeKey, 0.8f);
             GUILayout.Label($"Volume: {Mathf.RoundToInt(vol * 100)}%", MenuStyles.Rich);
-            float newVol = GUILayout.HorizontalSlider(vol, 0f, 1f);
-            if (!Mathf.Approximately(newVol, vol))
+            PadMenu.Slider(vol, 0f, 1f, 0.05f, "volume", v =>
             {
-                PlayerPrefs.SetFloat(VolumeKey, newVol);
-                Sfx.MasterVolume = newVol;
-            }
+                PlayerPrefs.SetFloat(VolumeKey, v);
+                Sfx.MasterVolume = v;
+            });
             GUILayout.Space(12);
 
-            bool full = UnityEngine.Screen.fullScreen;
-            bool newFull = GUILayout.Toggle(full, " Fullscreen", new GUIStyle(GUI.skin.toggle) { fontSize = 16 });
-            if (newFull != full) UnityEngine.Screen.fullScreen = newFull;
+            PadMenu.Toggle(UnityEngine.Screen.fullScreen, " Fullscreen", toggle, v => UnityEngine.Screen.fullScreen = v);
+            GUILayout.Space(6);
+            PadMenu.Toggle(FpsCounter.Visible, " Show FPS (F3)", toggle, v => FpsCounter.Visible = v);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Back", MenuStyles.Button)) { PlayerPrefs.Save(); screen = Screen.Main; }
+            PadMenu.Button("Back", MenuStyles.Button, OpenMain);
+            GUILayout.EndArea();
+
+            GUILayout.BeginArea(new Rect(r.x + 414, r.y + 20, 342, r.height - 40));
+            GUILayout.Label("<size=22><b>Controller</b></size>", MenuStyles.Rich);
+            GUILayout.Space(10);
+            PadMenu.Toggle(GamepadInput.Enabled, " Use controller", toggle, v => GamepadInput.Enabled = v);
+            GUILayout.Space(12);
+            GUILayout.Label($"Stick look speed: {GamepadInput.LookSpeed:0.0}", MenuStyles.Rich);
+            PadMenu.Slider(GamepadInput.LookSpeed, 0.2f, 3f, 0.1f, "look speed", v => GamepadInput.LookSpeed = v);
+            GUILayout.Space(12);
+            GUILayout.Label($"Stick deadzone: {Mathf.RoundToInt(GamepadInput.Deadzone * 100)}%", MenuStyles.Rich);
+            PadMenu.Slider(GamepadInput.Deadzone, 0f, 0.5f, 0.01f, "deadzone", v => GamepadInput.Deadzone = v);
+            GUILayout.Space(12);
+            PadMenu.Toggle(GamepadInput.InvertY, " Invert stick up/down", toggle, v => GamepadInput.InvertY = v);
+            GUILayout.FlexibleSpace();
+            // Which pad the game sees and what it reads from it, for checking a setup.
+            GUILayout.Label("<color=#9aa>" + GamepadInput.Describe() + "</color>", MenuStyles.Rich);
             GUILayout.EndArea();
         }
 
@@ -140,10 +168,11 @@ namespace GravityPortals
             var lobby = LobbyState.Instance;
             if (lobby == null)
             {
+                PadMenu.Begin("connecting");
                 var r = new Rect((w - 760) / 2f, h * 0.27f, 760, 200);
                 MenuStyles.Panel(r);
                 GUI.Label(new Rect(r.x + 24, r.y + 24, r.width - 48, 30), "Connecting to the lobby...", MenuStyles.PanelLabel);
-                if (GUI.Button(new Rect(r.x + 24, r.yMax - 64, 200, 40), "Cancel", MenuStyles.Button)) flow.Leave();
+                PadMenu.Button(new Rect(r.x + 24, r.yMax - 64, 200, 40), new GUIContent("Cancel"), MenuStyles.Button, "cancel", flow.Leave);
                 return;
             }
             switch (lobby.Phase)
@@ -159,6 +188,7 @@ namespace GravityPortals
         void LobbyPanel(SessionFlow flow, LobbyState lobby, float w, float h)
         {
             var manager = flow.Manager;
+            PadMenu.Begin("lobby", null, manager.IsServer ? "next" : null);
             var r = new Rect((w - 760) / 2f, h * 0.27f, 760, Mathf.Min(520, h * 0.68f));
             MenuStyles.Panel(r);
 
@@ -167,8 +197,8 @@ namespace GravityPortals
             GUILayout.BeginHorizontal();
             GUILayout.Label($"<size=22><b>LOBBY</b></size>     Code: <size=26><b><color=#7fe8ff>{flow.JoinCode}</color></b></size>", MenuStyles.Rich);
             GUILayout.FlexibleSpace();
-            if (!string.IsNullOrEmpty(flow.JoinCode) && GUILayout.Button("Copy code", MenuStyles.Button, GUILayout.Width(130)))
-                GUIUtility.systemCopyBuffer = flow.JoinCode;
+            if (!string.IsNullOrEmpty(flow.JoinCode))
+                PadMenu.Button("Copy code", MenuStyles.Button, () => GUIUtility.systemCopyBuffer = flow.JoinCode, null, GUILayout.Width(130));
             GUILayout.EndHorizontal();
             GUILayout.Label("Invite friends by sending them this code; they enter it under Join lobby.", MenuStyles.Rich);
             GUILayout.EndArea();
@@ -202,12 +232,9 @@ namespace GravityPortals
             // Footer
             GUILayout.BeginArea(new Rect(r.x + 24, r.yMax - 64, r.width - 48, 50));
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(manager.IsServer ? "Close lobby" : "Leave lobby", MenuStyles.Button, GUILayout.Width(170))) flow.Leave();
+            PadMenu.Button(manager.IsServer ? "Close lobby" : "Leave lobby", MenuStyles.Button, flow.Leave, "leave", GUILayout.Width(170));
             GUILayout.FlexibleSpace();
-            if (manager.IsServer)
-            {
-                if (GUILayout.Button("Next  >", MenuStyles.Big, GUILayout.Width(220))) lobby.ServerNext();
-            }
+            if (manager.IsServer) PadMenu.Button("Next  >", MenuStyles.Big, lobby.ServerNext, "next", GUILayout.Width(220));
             else GUILayout.Label("Waiting for the host...", MenuStyles.PanelLabel);
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
@@ -217,6 +244,7 @@ namespace GravityPortals
         void ModeVoteScreen(SessionFlow flow, LobbyState lobby, float w, float h)
         {
             var manager = flow.Manager;
+            PadMenu.Begin("mode vote", null, "mode0");
             var r = new Rect((w - 760) / 2f, h * 0.22f, 760, 470);
             MenuStyles.Panel(r);
             VoteHeader(r, "VOTE FOR A GAME MODE", lobby);
@@ -235,7 +263,7 @@ namespace GravityPortals
                 if (m == GameMode.Deathmatch)
                     GUI.Label(new Rect(card.x + 16, card.y + 146, card.width - 32, 26), $"<color=#9aa>{LimitsText(lobby)}</color>", MenuStyles.Rich);
                 GUI.Label(new Rect(card.x + 16, card.yMax - 40, card.width - 32, 30), VotesText(lobby.ModeVotesFor(m)), MenuStyles.PanelLabel);
-                if (GUI.Button(card, GUIContent.none, GUIStyle.none)) lobby.VoteMode(picked ? -1 : (int)m);
+                PadMenu.Button(card, GUIContent.none, GUIStyle.none, "mode" + i, () => lobby.VoteMode(picked ? -1 : (int)m));
             }
 
             // Host: deathmatch limits.
@@ -244,9 +272,9 @@ namespace GravityPortals
                 GUILayout.BeginArea(new Rect(r.x + 24, y + cardH + 12, r.width - 48, 44));
                 GUILayout.BeginHorizontal();
                 GUILayout.Label("<b>Deathmatch limits</b>", MenuStyles.PanelLabel, GUILayout.Width(180));
-                LimitStepper($"Kills: {GameModes.LimitText(lobby.KillLimit, "")}", 96, lobby.ServerCycleKillLimit);
+                LimitStepper("kills", $"Kills: {GameModes.LimitText(lobby.KillLimit, "")}", 96, lobby.ServerCycleKillLimit);
                 GUILayout.Space(12);
-                LimitStepper($"Time: {GameModes.LimitText(lobby.TimeLimit, "min")}", 110, lobby.ServerCycleTimeLimit);
+                LimitStepper("time", $"Time: {GameModes.LimitText(lobby.TimeLimit, "min")}", 110, lobby.ServerCycleTimeLimit);
                 GUILayout.EndHorizontal();
                 GUILayout.EndArea();
             }
@@ -261,6 +289,7 @@ namespace GravityPortals
         void StageVoteScreen(SessionFlow flow, LobbyState lobby, float w, float h)
         {
             var manager = flow.Manager;
+            PadMenu.Begin("stage vote", null, "map0");
             var maps = MapList.All;
             int n = maps.Count;
             int cols = Mathf.Clamp(n, 1, StageColumns), rows = Mathf.Max(1, (n + StageColumns - 1) / StageColumns);
@@ -308,7 +337,8 @@ namespace GravityPortals
                 }
                 GUI.Label(new Rect(card.x + 8, img.yMax + 6, card.width - 16, 26), $"<b>{maps[i].name}</b>", nameStyle);
                 GUI.Label(new Rect(card.x + 8, img.yMax + 32, card.width - 16, 26), VotesText(lobby.VotesFor(i)), centred);
-                if (!loading && GUI.Button(card, GUIContent.none, GUIStyle.none)) lobby.Vote(picked ? -1 : i);
+                int map = i;
+                if (!loading) PadMenu.Button(card, GUIContent.none, GUIStyle.none, "map" + i, () => lobby.Vote(picked ? -1 : map));
             }
 
             if (!loading) VoteFooter(flow, lobby, r);
@@ -343,7 +373,7 @@ namespace GravityPortals
             var manager = flow.Manager;
             GUILayout.BeginArea(new Rect(r.x + 24, r.yMax - 64, r.width - 48, 50));
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(manager.IsServer ? "Close lobby" : "Leave lobby", MenuStyles.Button, GUILayout.Width(170))) flow.Leave();
+            PadMenu.Button(manager.IsServer ? "Close lobby" : "Leave lobby", MenuStyles.Button, flow.Leave, "leave", GUILayout.Width(170));
             GUILayout.FlexibleSpace();
             int voted = 0;
             bool modeVote = lobby.Phase == LobbyPhase.ModeVote;
@@ -353,19 +383,19 @@ namespace GravityPortals
             if (manager.IsServer)
             {
                 GUILayout.Space(16);
-                if (GUILayout.Button("End vote now", MenuStyles.Button, GUILayout.Width(170))) lobby.ServerSkip();
+                PadMenu.Button("End vote now", MenuStyles.Button, lobby.ServerSkip, null, GUILayout.Width(170));
             }
             GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
 
-        static void LimitStepper(string label, float width, System.Action<int> cycle)
+        static void LimitStepper(string key, string label, float width, System.Action<int> cycle)
         {
             var small = new GUIStyle(MenuStyles.Button) { fontSize = 15 };
-            if (GUILayout.Button("<", small, GUILayout.Width(30))) cycle(-1);
+            PadMenu.Button("<", small, () => cycle(-1), key + "<", GUILayout.Width(30));
             GUILayout.Label(label, new GUIStyle(MenuStyles.Rich) { alignment = TextAnchor.MiddleCenter, wordWrap = false },
                 GUILayout.Width(width), GUILayout.Height(40));
-            if (GUILayout.Button(">", small, GUILayout.Width(30))) cycle(1);
+            PadMenu.Button(">", small, () => cycle(1), key + ">", GUILayout.Width(30));
         }
 
         static string LimitsText(LobbyState lobby) =>

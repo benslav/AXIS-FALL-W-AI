@@ -113,7 +113,7 @@ namespace GravityPortals
         public bool IsCrouching => crouching;
         public bool IsSliding => sliding;
         Vector2 moveInput;
-        bool sprinting;
+        bool sprinting, padSprint;
 
         Vector3 spawnPosition;
         Quaternion spawnRotation;
@@ -267,6 +267,10 @@ namespace GravityPortals
                 float zoom = currentFov > 0f ? Mathf.Min(1f, currentFov / baseFov) : 1f; // finer aim while zoomed in
                 float mx = Input.GetAxisRaw("Mouse X") * mouseSensitivity * zoom;
                 float my = Input.GetAxisRaw("Mouse Y") * mouseSensitivity * zoom;
+                // The controller's stick is a turning speed, so it takes the frame time; the mouse is a distance.
+                Vector2 stick = GamepadInput.LookRate * (Time.deltaTime * zoom);
+                mx += stick.x;
+                my += stick.y;
                 // Yaw turns around the player's own up, not the world's.
                 bodyRotation = Quaternion.AngleAxis(mx, bodyRotation * Vector3.up) * bodyRotation;
                 pitch = Mathf.Clamp(pitch - my, -89f, 89f);
@@ -277,16 +281,21 @@ namespace GravityPortals
 
             // The start-of-match countdown: look around, but stay put.
             bool canAct = alive && !LobbyState.CountingDown;
-            moveInput = canAct ? new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")) : Vector2.zero;
-            sprinting = Input.GetKey(KeyCode.LeftShift);
-            if (canAct && Input.GetButtonDown("Jump")) jumpBufferedUntil = Time.time + 0.15f;
-            jumpHeld = canAct && Input.GetButton("Jump");
-            crouchHeld = canAct && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C));
+            bool pad = looking; // the controller plays only while the menu is closed: then its buttons work the menu
+            Vector2 padMove = pad ? GamepadInput.Move : Vector2.zero;
+            moveInput = canAct ? new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical")) + padMove : Vector2.zero;
+            // Controller sprint: click the stick once, lasts until you let the stick go.
+            if (pad && GamepadInput.Down(PadButton.LeftStick)) padSprint = !padSprint;
+            if (padMove.magnitude < 0.3f) padSprint = false;
+            sprinting = Input.GetKey(KeyCode.LeftShift) || padSprint;
+            if (canAct && (Input.GetButtonDown("Jump") || (pad && GamepadInput.Down(PadButton.A)))) jumpBufferedUntil = Time.time + 0.15f;
+            jumpHeld = canAct && (Input.GetButton("Jump") || (pad && GamepadInput.Held(PadButton.A)));
+            crouchHeld = canAct && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.C) || (pad && GamepadInput.Held(PadButton.B)));
 
             // Grappling hook: right mouse fires it, hold to hang on, let go to fly off.
             // Grappling hook: hold F (right mouse aims down sights).
-            bool grappleDown = Input.GetKeyDown(KeyCode.F);
-            bool grappleHold = Input.GetKey(KeyCode.F);
+            bool grappleDown = Input.GetKeyDown(KeyCode.F) || (pad && GamepadInput.Down(PadButton.LB));
+            bool grappleHold = Input.GetKey(KeyCode.F) || (pad && GamepadInput.Held(PadButton.LB));
             if (canAct && looking && grappleDown) TryGrapple();
             if (grappling && (!canAct || !grappleHold)) ReleaseGrapple();
             grappleAim = canAct && looking && !grappling ? FindGrappleTarget(out _, out grappleAimDistance) : GrappleAim.Nothing;
@@ -314,6 +323,13 @@ namespace GravityPortals
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
+            }
+            if (GamepadInput.Down(PadButton.Menu)) // controller: pause and back
+            {
+                bool play = Cursor.lockState != CursorLockMode.Locked;
+                Cursor.lockState = play ? CursorLockMode.Locked : CursorLockMode.None;
+                Cursor.visible = !play;
+                GamepadInput.SwallowHeld();
             }
         }
 
@@ -1219,12 +1235,16 @@ namespace GravityPortals
             GUI.Label(new Rect(12, 10, 520, 22),
                 $"Gravity: {gravity}   Speed: {Body.linearVelocity.magnitude:0.0}   {(grounded ? "Grounded" : "Airborne")}");
             if (Cursor.lockState != CursorLockMode.Locked)
-                GUI.Label(new Rect(12, 32, 1600, 22), "Click to play. WASD move, Shift sprint, Space jump, Mouse fire, Right mouse aim, F grapple (hold), Ctrl crouch/slide (jump while sliding to launch), R reload, G grenade, 1/2/3 or wheel switch weapon (3 = sniper), Tab scores, K respawn, Esc release mouse.");
+                GUI.Label(new Rect(12, 32, 1600, 22), GamepadInput.UsingPad ? PadHelp : "Click to play. WASD move, Shift sprint, Space jump, Mouse fire, Right mouse aim, F grapple (hold), Ctrl crouch/slide (jump while sliding to launch), R reload, G grenade, 1/2/3 or wheel switch weapon (3 = sniper), Tab scores, K respawn, Esc release mouse.");
             if (TestMap.Active)
-                GUI.Label(new Rect(12, 54, 400, 22), "Test map: H = back to the start");
+                GUI.Label(new Rect(12, 54, 400, 22), $"Test map: {GamepadInput.Prompt("H", "D-pad up")} = back to the start");
 
             DrawGravityWarning();
         }
+
+        const string PadHelp = "Menu (Start) to play. Left stick move (click to sprint), right stick / trackpad / gyro look, A jump, " +
+            "B crouch/slide (jump while sliding to launch), RT fire, LT aim, LB grapple (hold), RB grenade, X reload, " +
+            "Y or D-pad left/right switch weapon, View scores (hold), D-pad down (hold) respawn, Menu pause.";
 
         // ------------------------------------------------------------------ gravity warning
 

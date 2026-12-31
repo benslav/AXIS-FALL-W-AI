@@ -260,7 +260,13 @@ namespace GravityPortals
         void OnGUI()
         {
             if (manager == null) return;
+            // The controller works this box only while the mouse is free (when it's grabbed, you're playing).
+            bool free = Cursor.lockState != CursorLockMode.Locked;
+            if (PadKeyboard.IsOpen && free) { PadKeyboard.Draw(Screen.width, Screen.height); return; }
+            var plain = GUI.skin.button;
+            var field = GUI.skin.textField;
             const float w = 270f;
+            PadMenu.Begin("direct", active: free);
             GUILayout.BeginArea(new Rect(Screen.width - w - 10f, 10f, w, 470f), GUI.skin.box);
 
             if (!manager.IsClient && !manager.IsServer)
@@ -270,11 +276,11 @@ namespace GravityPortals
                 // Online: works across any networks, no router setup.
                 GUI.enabled = !busy;
                 GUILayout.Label("<b>Online</b> (any network)", Rich());
-                if (GUILayout.Button("Host online (get a join code)")) HostOnline();
+                PadMenu.Button("Host online (get a join code)", plain, HostOnline);
                 GUILayout.BeginHorizontal();
                 GUILayout.Label("Code", GUILayout.Width(40));
-                joinCodeInput = GUILayout.TextField(joinCodeInput, 12).ToUpperInvariant();
-                if (GUILayout.Button("Join", GUILayout.Width(50))) JoinOnline(joinCodeInput);
+                joinCodeInput = PadMenu.TextField(joinCodeInput, 12, field, "code", "Join code", t => joinCodeInput = t.ToUpperInvariant()).ToUpperInvariant();
+                PadMenu.Button("Join", plain, () => JoinOnline(joinCodeInput), "join online", GUILayout.Width(50));
                 GUILayout.EndHorizontal();
 
                 // Direct: same network, VPN, or port forwarding.
@@ -282,16 +288,16 @@ namespace GravityPortals
                 GUILayout.Label("<b>Direct</b> (same network / VPN / port forward)", Rich());
                 GUILayout.BeginHorizontal();
                 GUILayout.Label("Address", GUILayout.Width(60));
-                address = GUILayout.TextField(address);
+                address = PadMenu.TextField(address, 255, field, "address", "Address", t => address = t);
                 GUILayout.EndHorizontal();
                 GUILayout.BeginHorizontal();
                 GUILayout.Label("Port", GUILayout.Width(60));
-                port = GUILayout.TextField(port);
+                port = PadMenu.TextField(port, 5, field, "port", "Port", t => port = t);
                 GUILayout.EndHorizontal();
 
-                if (GUILayout.Button("Host (server + play)")) Begin(() => manager.StartHost(), listenAll: true);
-                if (GUILayout.Button("Join")) Begin(() => manager.StartClient(), listenAll: false);
-                if (GUILayout.Button("Dedicated server (no player)")) Begin(() => manager.StartServer(), listenAll: true);
+                PadMenu.Button("Host (server + play)", plain, () => Begin(() => manager.StartHost(), listenAll: true));
+                PadMenu.Button("Join", plain, () => Begin(() => manager.StartClient(), listenAll: false), "join direct");
+                PadMenu.Button("Dedicated server (no player)", plain, () => Begin(() => manager.StartServer(), listenAll: true));
                 GUI.enabled = true;
                 if (!string.IsNullOrEmpty(status)) GUILayout.Label(status, Wrap());
 
@@ -304,7 +310,7 @@ namespace GravityPortals
                     {
                         bool current = m.path == active;
                         GUI.enabled = !current && !busy;
-                        if (GUILayout.Button(current ? $"> {m.name}" : m.name)) SwitchTo(m.path);
+                        PadMenu.Button(current ? $"> {m.name}" : m.name, plain, () => SwitchTo(m.path), m.path);
                         GUI.enabled = true;
                     }
                 }
@@ -321,18 +327,18 @@ namespace GravityPortals
                     GUILayout.Label("Join code (send this to your friends):");
                     GUILayout.BeginHorizontal();
                     GUILayout.Label($"<size=22><b>{hostedJoinCode}</b></size>", Rich());
-                    if (GUILayout.Button("Copy", GUILayout.Width(55), GUILayout.Height(28)))
-                        GUIUtility.systemCopyBuffer = hostedJoinCode;
+                    PadMenu.Button("Copy", plain, () => GUIUtility.systemCopyBuffer = hostedJoinCode, null, GUILayout.Width(55), GUILayout.Height(28));
                     GUILayout.EndHorizontal();
                 }
 
                 if (manager.IsServer)
                     GUILayout.Label($"Rejected updates (all players): {TotalRejections()}");
 
-                if (GUILayout.Button("Disconnect")) manager.Shutdown();
+                PadMenu.Button("Disconnect", plain, () => manager.Shutdown());
             }
 
             GUILayout.EndArea();
+            PadMenu.End();
         }
 
         void Begin(Func<bool> start, bool listenAll)

@@ -197,18 +197,22 @@ namespace GravityPortals
             GUI.color = new Color(0f, 0f, 0f, 0.8f);
             GUI.DrawTexture(area, Texture2D.whiteTexture);
             GUI.color = Color.white;
+            PadMenu.Begin("pause", Resume, "Resume");
             GUILayout.BeginArea(new Rect(area.x + 20, area.y + 16, w - 40, h - 32));
             GUILayout.Label("<size=22><b>PAUSED</b></size>", MenuStyles.Rich);
             if (!string.IsNullOrEmpty(JoinCode)) GUILayout.Label($"Lobby code: <b>{JoinCode}</b>", MenuStyles.Rich);
             GUILayout.Space(8);
-            if (GUILayout.Button("Resume", MenuStyles.Button))
-            {
-                Cursor.lockState = CursorLockMode.Locked;
-                Cursor.visible = false;
-            }
-            if (manager.IsServer && GUILayout.Button("Back to lobby (everyone)", MenuStyles.Button)) BackToLobby();
-            if (GUILayout.Button(manager.IsServer ? "End game and leave" : "Leave game", MenuStyles.Button)) Leave();
+            PadMenu.Button("Resume", MenuStyles.Button, Resume);
+            if (manager.IsServer) PadMenu.Button("Back to lobby (everyone)", MenuStyles.Button, BackToLobby);
+            PadMenu.Button(manager.IsServer ? "End game and leave" : "Leave game", MenuStyles.Button, Leave);
             GUILayout.EndArea();
+            PadMenu.End();
+        }
+
+        static void Resume()
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
         }
     }
 }

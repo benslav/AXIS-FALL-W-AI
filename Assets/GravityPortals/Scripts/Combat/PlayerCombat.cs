@@ -197,6 +197,10 @@ namespace GravityPortals
             float wheel = Input.GetAxis("Mouse ScrollWheel");
             if (locked && Mathf.Abs(wheel) > 0.01f)
                 SwitchTo((current + (wheel > 0f ? 1 : WeaponDefs.All.Length - 1)) % WeaponDefs.All.Length, false);
+            if (locked && (GamepadInput.Down(PadButton.Y) || GamepadInput.Down(PadButton.Right)))
+                SwitchTo((current + 1) % WeaponDefs.All.Length, false);
+            if (locked && GamepadInput.Down(PadButton.Left))
+                SwitchTo((current + WeaponDefs.All.Length - 1) % WeaponDefs.All.Length, false);
 
             var def = WeaponDefs.Get(current);
             if (reloadEnd > 0f && Time.time >= reloadEnd)
@@ -205,16 +209,18 @@ namespace GravityPortals
                 reloadEnd = -1f;
                 Sfx.Play2D(SoundBank.Click, 0.7f, 1.25f);
             }
-            if (Input.GetKeyDown(KeyCode.R)) StartReload();
-            if (Input.GetKeyDown(KeyCode.K)) SelfDestructRpc();
-            if (locked && Input.GetKeyDown(KeyCode.G)) ThrowGrenade();
+            if (Input.GetKeyDown(KeyCode.R) || (locked && GamepadInput.Down(PadButton.X))) StartReload();
+            if (Input.GetKeyDown(KeyCode.K) || PadSelfDestruct(locked)) SelfDestructRpc();
+            if (locked && (Input.GetKeyDown(KeyCode.G) || GamepadInput.Down(PadButton.RB))) ThrowGrenade();
 
             // Aim down sights (right mouse): iron sights, or the full scope on the sniper.
-            SetScoped(locked && def.ScopeFov > 0f && Input.GetMouseButton(1) && Time.time >= switchEnd && reloadEnd < 0f);
-            if (Input.GetKeyDown(KeyCode.H) && TestMap.Active) net.RequestReturnRpc(); // test maps: back to start
+            SetScoped(locked && def.ScopeFov > 0f && (Input.GetMouseButton(1) || GamepadInput.Held(PadButton.LT)) && Time.time >= switchEnd && reloadEnd < 0f);
+            if ((Input.GetKeyDown(KeyCode.H) || (locked && GamepadInput.Down(PadButton.Up))) && TestMap.Active) net.RequestReturnRpc(); // test maps: back to start
 
             // Left mouse only (Unity's "Fire1" also fires on left Ctrl, which is crouch).
-            bool wantsFire = locked && (def.Automatic ? Input.GetMouseButton(0) : Input.GetMouseButtonDown(0));
+            bool wantsFire = locked && (def.Automatic
+                ? Input.GetMouseButton(0) || GamepadInput.Held(PadButton.RT)
+                : Input.GetMouseButtonDown(0) || GamepadInput.Down(PadButton.RT));
             if (wantsFire && Time.time >= nextFireTime && Time.time >= switchEnd && reloadEnd < 0f)
             {
                 if (ammo[current] <= 0)
@@ -225,6 +231,16 @@ namespace GravityPortals
                 }
                 else Fire(def);
             }
+        }
+
+        float padSelfDestruct;
+
+        /// <summary>Controller: D-pad down held for most of a second, so a slip of the thumb doesn't cost a point.</summary>
+        bool PadSelfDestruct(bool locked)
+        {
+            float was = padSelfDestruct;
+            padSelfDestruct = locked && GamepadInput.Held(PadButton.Down) ? was + Time.deltaTime : 0f;
+            return was < 0.8f && padSelfDestruct >= 0.8f;
         }
 
         void SwitchTo(int index, bool instant)
@@ -992,7 +1008,7 @@ namespace GravityPortals
             var right = new GUIStyle(label) { alignment = TextAnchor.MiddleRight, fontSize = 22 };
             GUI.Label(new Rect(w - 260, h - 56, 240, 30), $"{ammo[current]} / {def.MagazineSize}", right);
             GUI.Label(new Rect(w - 260, h - 82, 240, 26), def.Name, new GUIStyle(right) { fontSize = 14 });
-            GUI.Label(new Rect(w - 260, h - 104, 240, 24), $"Grenades (G): {grenades}", new GUIStyle(right) { fontSize = 13 });
+            GUI.Label(new Rect(w - 260, h - 104, 240, 24), $"Grenades ({GamepadInput.Prompt("G", "RB")}): {grenades}", new GUIStyle(right) { fontSize = 13 });
             if (reloadEnd > 0f)
             {
                 float p = 1f - (reloadEnd - Time.time) / def.ReloadTime;
@@ -1013,7 +1029,7 @@ namespace GravityPortals
                 y += 20f;
             }
 
-            if (Input.GetKey(KeyCode.Tab) && !LobbyState.MatchOver) DrawScoreboard(Screen.height * 0.25f);
+            if ((Input.GetKey(KeyCode.Tab) || GamepadInput.Held(PadButton.View)) && !LobbyState.MatchOver) DrawScoreboard(Screen.height * 0.25f);
         }
 
         /// <summary>Everyone's kills and deaths (and score in a deathmatch), best first, centred from

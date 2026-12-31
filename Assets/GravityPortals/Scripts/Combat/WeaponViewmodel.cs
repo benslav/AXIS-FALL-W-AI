@@ -218,6 +218,7 @@ namespace GravityPortals
             // Sway lags behind the mouse.
             Vector2 look = Cursor.lockState == CursorLockMode.Locked
                 ? new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y"))
+                  + GamepadInput.LookRate / 120f // the stick's speed as the mouse movement that turns as fast
                 : Vector2.zero;
             sway = Vector2.Lerp(sway, Vector2.ClampMagnitude(-look * 0.012f, 0.04f), 1f - Mathf.Exp(-10f * dt));
 
