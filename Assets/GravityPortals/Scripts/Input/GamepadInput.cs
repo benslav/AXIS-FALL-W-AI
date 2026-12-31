@@ -47,6 +47,8 @@ namespace GravityPortals
 
         public static bool Held(PadButton b) => held[(int)b] && !swallowed[(int)b];
         public static bool Down(PadButton b) => Held(b) && !before[(int)b];
+        /// <summary>Pressed this frame even if that press is otherwise ignored (for choosing a binding).</summary>
+        public static bool Pressed(PadButton b) => held[(int)b] && !before[(int)b];
 
         /// <summary>Buttons held right now do nothing until let go. Call when a press changes what the buttons
         /// mean (closing a menu), so the press that chose Resume doesn't also jump.</summary>
@@ -54,9 +56,6 @@ namespace GravityPortals
         {
             for (int i = 0; i < held.Length; i++) swallowed[i] |= held[i];
         }
-
-        /// <summary>The key's name, or the controller button's while the controller is in use.</summary>
-        public static string Prompt(string key, string button) => UsingPad ? button : key;
 
         // ------------------------------------------------------------------ polling
 

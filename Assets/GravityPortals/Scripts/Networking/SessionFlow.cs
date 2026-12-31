@@ -188,11 +188,29 @@ namespace GravityPortals
 
         // ------------------------------------------------------------------ in-game menu
 
+        void Update()
+        {
+            if (Instance == this) SettingsMenu.Tick();
+        }
+
         void OnGUI()
         {
             if (!InSession || MapList.InMenu || Cursor.lockState == CursorLockMode.Locked) return;
+            GUI.depth = -20; // over the player HUD and the match results
 
-            float w = 320f, h = manager.IsServer ? 230f : 190f;
+            if (SettingsMenu.IsOpen)
+            {
+                GUI.color = new Color(0f, 0f, 0f, 0.6f);
+                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture);
+                GUI.color = Color.white;
+                GUI.Label(new Rect(16, Screen.height - 30, 700, 24),
+                    "<color=#ffd860>The match is still going: you can be hit while you're in here.</color>", MenuStyles.Rich);
+                SettingsMenu.Draw(Screen.width, Screen.height);
+                PadMenu.End();
+                return;
+            }
+
+            float w = 320f, h = manager.IsServer ? 274f : 234f;
             var area = new Rect((Screen.width - w) / 2f, (Screen.height - h) / 2f, w, h);
             GUI.color = new Color(0f, 0f, 0f, 0.8f);
             GUI.DrawTexture(area, Texture2D.whiteTexture);
@@ -203,6 +221,7 @@ namespace GravityPortals
             if (!string.IsNullOrEmpty(JoinCode)) GUILayout.Label($"Lobby code: <b>{JoinCode}</b>", MenuStyles.Rich);
             GUILayout.Space(8);
             PadMenu.Button("Resume", MenuStyles.Button, Resume);
+            PadMenu.Button("Settings", MenuStyles.Button, SettingsMenu.Open);
             if (manager.IsServer) PadMenu.Button("Back to lobby (everyone)", MenuStyles.Button, BackToLobby);
             PadMenu.Button(manager.IsServer ? "End game and leave" : "Leave game", MenuStyles.Button, Leave);
             GUILayout.EndArea();

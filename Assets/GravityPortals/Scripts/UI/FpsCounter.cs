@@ -4,7 +4,7 @@ namespace GravityPortals
 {
     /// <summary>
     /// Frames per second and frame time, top centre of the screen, in every scene.
-    /// F3 shows or hides it (remembered between sessions). Averaged over half a second so
+    /// F3 (or the key the player chose) shows or hides it (remembered between sessions). Averaged over half a second so
     /// the number is readable; green at 60+, yellow at 30+, red below.
     /// </summary>
     public class FpsCounter : MonoBehaviour
@@ -13,7 +13,7 @@ namespace GravityPortals
 
         static bool show;
 
-        /// <summary>Shown or hidden (F3, or Settings).</summary>
+        /// <summary>Shown or hidden (its key, or Settings).</summary>
         public static bool Visible
         {
             get => show;
@@ -37,7 +37,9 @@ namespace GravityPortals
 
         void Update()
         {
-            if (Input.GetKeyDown(KeyCode.F3))
+            // Not while a key is being typed or bound: it could be this one.
+            bool typing = GUIUtility.keyboardControl != 0 && Cursor.lockState != CursorLockMode.Locked;
+            if (!typing && !ControlsMenu.Capturing && Controls.Down(GameAction.ShowFps))
                 Visible = !show;
 
             float dt = Time.unscaledDeltaTime;

@@ -191,15 +191,13 @@ namespace GravityPortals
 
             bool locked = Cursor.lockState == CursorLockMode.Locked;
 
-            if (Input.GetKeyDown(KeyCode.Alpha1)) SwitchTo(WeaponDefs.Rifle, false);
-            if (Input.GetKeyDown(KeyCode.Alpha2)) SwitchTo(WeaponDefs.Launcher, false);
-            if (Input.GetKeyDown(KeyCode.Alpha3)) SwitchTo(WeaponDefs.Sniper, false);
-            float wheel = Input.GetAxis("Mouse ScrollWheel");
-            if (locked && Mathf.Abs(wheel) > 0.01f)
-                SwitchTo((current + (wheel > 0f ? 1 : WeaponDefs.All.Length - 1)) % WeaponDefs.All.Length, false);
-            if (locked && (GamepadInput.Down(PadButton.Y) || GamepadInput.Down(PadButton.Right)))
+            // The controller plays only while the cursor is locked: otherwise its buttons work the menu.
+            if (Controls.Down(GameAction.Rifle, locked)) SwitchTo(WeaponDefs.Rifle, false);
+            if (Controls.Down(GameAction.Launcher, locked)) SwitchTo(WeaponDefs.Launcher, false);
+            if (Controls.Down(GameAction.Sniper, locked)) SwitchTo(WeaponDefs.Sniper, false);
+            if (locked && Controls.Down(GameAction.NextWeapon))
                 SwitchTo((current + 1) % WeaponDefs.All.Length, false);
-            if (locked && GamepadInput.Down(PadButton.Left))
+            if (locked && Controls.Down(GameAction.PreviousWeapon))
                 SwitchTo((current + WeaponDefs.All.Length - 1) % WeaponDefs.All.Length, false);
 
             var def = WeaponDefs.Get(current);
@@ -209,18 +207,15 @@ namespace GravityPortals
                 reloadEnd = -1f;
                 Sfx.Play2D(SoundBank.Click, 0.7f, 1.25f);
             }
-            if (Input.GetKeyDown(KeyCode.R) || (locked && GamepadInput.Down(PadButton.X))) StartReload();
-            if (Input.GetKeyDown(KeyCode.K) || PadSelfDestruct(locked)) SelfDestructRpc();
-            if (locked && (Input.GetKeyDown(KeyCode.G) || GamepadInput.Down(PadButton.RB))) ThrowGrenade();
+            if (Controls.Down(GameAction.Reload, locked)) StartReload();
+            if (Controls.Down(GameAction.Respawn, false) || PadSelfDestruct(locked)) SelfDestructRpc();
+            if (locked && Controls.Down(GameAction.Grenade)) ThrowGrenade();
 
-            // Aim down sights (right mouse): iron sights, or the full scope on the sniper.
-            SetScoped(locked && def.ScopeFov > 0f && (Input.GetMouseButton(1) || GamepadInput.Held(PadButton.LT)) && Time.time >= switchEnd && reloadEnd < 0f);
-            if ((Input.GetKeyDown(KeyCode.H) || (locked && GamepadInput.Down(PadButton.Up))) && TestMap.Active) net.RequestReturnRpc(); // test maps: back to start
+            // Aim down sights: iron sights, or the full scope on the sniper.
+            SetScoped(locked && def.ScopeFov > 0f && Controls.Held(GameAction.Aim) && Time.time >= switchEnd && reloadEnd < 0f);
+            if (Controls.Down(GameAction.BackToStart, locked) && TestMap.Active) net.RequestReturnRpc(); // test maps: back to start
 
-            // Left mouse only (Unity's "Fire1" also fires on left Ctrl, which is crouch).
-            bool wantsFire = locked && (def.Automatic
-                ? Input.GetMouseButton(0) || GamepadInput.Held(PadButton.RT)
-                : Input.GetMouseButtonDown(0) || GamepadInput.Down(PadButton.RT));
+            bool wantsFire = locked && (def.Automatic ? Controls.Held(GameAction.Fire) : Controls.Down(GameAction.Fire));
             if (wantsFire && Time.time >= nextFireTime && Time.time >= switchEnd && reloadEnd < 0f)
             {
                 if (ammo[current] <= 0)
@@ -235,11 +230,11 @@ namespace GravityPortals
 
         float padSelfDestruct;
 
-        /// <summary>Controller: D-pad down held for most of a second, so a slip of the thumb doesn't cost a point.</summary>
+        /// <summary>Controller: the button held for most of a second, so a slip of the thumb doesn't cost a point.</summary>
         bool PadSelfDestruct(bool locked)
         {
             float was = padSelfDestruct;
-            padSelfDestruct = locked && GamepadInput.Held(PadButton.Down) ? was + Time.deltaTime : 0f;
+            padSelfDestruct = locked && Controls.PadHeld(GameAction.Respawn) ? was + Time.deltaTime : 0f;
             return was < 0.8f && padSelfDestruct >= 0.8f;
         }
 
@@ -1032,7 +1027,7 @@ namespace GravityPortals
             var right = new GUIStyle(label) { alignment = TextAnchor.MiddleRight, fontSize = 22 };
             GUI.Label(new Rect(w - 260, h - 56, 240, 30), $"{ammo[current]} / {def.MagazineSize}", right);
             GUI.Label(new Rect(w - 260, h - 82, 240, 26), def.Name, new GUIStyle(right) { fontSize = 14 });
-            GUI.Label(new Rect(w - 260, h - 104, 240, 24), $"Grenades ({GamepadInput.Prompt("G", "RB")}): {grenades}", new GUIStyle(right) { fontSize = 13 });
+            GUI.Label(new Rect(w - 260, h - 104, 240, 24), $"Grenades ({Controls.Prompt(GameAction.Grenade)}): {grenades}", new GUIStyle(right) { fontSize = 13 });
             if (reloadEnd > 0f)
             {
                 float p = 1f - (reloadEnd - Time.time) / def.ReloadTime;
@@ -1053,7 +1048,7 @@ namespace GravityPortals
                 y += 20f;
             }
 
-            if ((Input.GetKey(KeyCode.Tab) || GamepadInput.Held(PadButton.View)) && !LobbyState.MatchOver) DrawScoreboard(Screen.height * 0.25f);
+            if (Controls.Held(GameAction.Scores) && !LobbyState.MatchOver) DrawScoreboard(Screen.height * 0.25f);
         }
 
         /// <summary>Everyone's kills and deaths (and score in a deathmatch), best first, centred from

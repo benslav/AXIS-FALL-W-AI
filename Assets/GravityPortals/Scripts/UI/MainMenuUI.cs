@@ -9,11 +9,6 @@ namespace GravityPortals
     /// </summary>
     public class MainMenuUI : MonoBehaviour
     {
-        public const string SensitivityKey = "MouseSensitivity";
-        public const string VolumeKey = "MasterVolume";
-
-        enum Screen { Main, Settings }
-        Screen screen = Screen.Main;
         string nameInput, codeInput = "";
         Texture2D background;
 
@@ -22,7 +17,7 @@ namespace GravityPortals
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             nameInput = ConnectionApproval.LocalName;
-            Sfx.MasterVolume = PlayerPrefs.GetFloat(VolumeKey, Sfx.MasterVolume);
+            SettingsMenu.LoadVolume();
             background = Gradient();
         }
 
@@ -46,7 +41,7 @@ namespace GravityPortals
         void OnGUI()
         {
             var flow = SessionFlow.Instance;
-            float w = UnityEngine.Screen.width, h = UnityEngine.Screen.height;
+            float w = Screen.width, h = Screen.height;
             GUI.DrawTexture(new Rect(0, 0, w, h), background);
 
             GUI.Label(new Rect(0, h * 0.06f, w, 90), "AXIS-FALL", MenuStyles.Title);
@@ -61,15 +56,13 @@ namespace GravityPortals
             }
 
             if (PadKeyboard.IsOpen && !flow.InSession) { PadKeyboard.Draw(w, h); return; }
-            if (flow.InSession) LobbyScreen(flow, w, h);
-            else if (screen == Screen.Settings) SettingsScreen(w, h);
+            if (SettingsMenu.IsOpen) SettingsMenu.Draw(w, h);
+            else if (flow.InSession) LobbyScreen(flow, w, h);
             else MainScreen(flow, w, h);
             PadMenu.End();
             if (GamepadInput.UsingPad)
                 GUI.Label(new Rect(16, h - 30, 500, 24), "<color=#9aa>D-pad / left stick: move    A: select    B: back</color>", MenuStyles.Rich);
         }
-
-        void OpenMain() { PlayerPrefs.Save(); screen = Screen.Main; }
 
         static void Quit()
         {
@@ -106,58 +99,9 @@ namespace GravityPortals
             GUI.enabled = true;
 
             GUILayout.Space(14);
-            PadMenu.Button("Settings", MenuStyles.Button, () => screen = Screen.Settings);
+            PadMenu.Button("Settings", MenuStyles.Button, SettingsMenu.Open);
             PadMenu.Button("Quit", MenuStyles.Button, Quit);
             if (!string.IsNullOrEmpty(flow.Message)) { GUILayout.Space(8); GUILayout.Label(flow.Message, MenuStyles.Rich); }
-            GUILayout.EndArea();
-        }
-
-        void SettingsScreen(float w, float h)
-        {
-            PadMenu.Begin("settings", OpenMain, "sensitivity");
-            var r = new Rect((w - 780) / 2f, h * 0.3f, 780, 390);
-            MenuStyles.Panel(r);
-            var toggle = new GUIStyle(GUI.skin.toggle) { fontSize = 16 };
-            GUILayout.BeginArea(new Rect(r.x + 24, r.y + 20, 342, r.height - 40));
-            GUILayout.Label("<size=22><b>Settings</b></size>", MenuStyles.Rich);
-            GUILayout.Space(10);
-
-            float sens = PlayerPrefs.GetFloat(SensitivityKey, 2f);
-            GUILayout.Label($"Mouse sensitivity: {sens:0.0}", MenuStyles.Rich);
-            PadMenu.Slider(sens, 0.2f, 6f, 0.1f, "sensitivity", v => PlayerPrefs.SetFloat(SensitivityKey, v));
-            GUILayout.Space(12);
-
-            float vol = PlayerPrefs.GetFloat(VolumeKey, 0.8f);
-            GUILayout.Label($"Volume: {Mathf.RoundToInt(vol * 100)}%", MenuStyles.Rich);
-            PadMenu.Slider(vol, 0f, 1f, 0.05f, "volume", v =>
-            {
-                PlayerPrefs.SetFloat(VolumeKey, v);
-                Sfx.MasterVolume = v;
-            });
-            GUILayout.Space(12);
-
-            PadMenu.Toggle(UnityEngine.Screen.fullScreen, " Fullscreen", toggle, v => UnityEngine.Screen.fullScreen = v);
-            GUILayout.Space(6);
-            PadMenu.Toggle(FpsCounter.Visible, " Show FPS (F3)", toggle, v => FpsCounter.Visible = v);
-            GUILayout.FlexibleSpace();
-            PadMenu.Button("Back", MenuStyles.Button, OpenMain);
-            GUILayout.EndArea();
-
-            GUILayout.BeginArea(new Rect(r.x + 414, r.y + 20, 342, r.height - 40));
-            GUILayout.Label("<size=22><b>Controller</b></size>", MenuStyles.Rich);
-            GUILayout.Space(10);
-            PadMenu.Toggle(GamepadInput.Enabled, " Use controller", toggle, v => GamepadInput.Enabled = v);
-            GUILayout.Space(12);
-            GUILayout.Label($"Stick look speed: {GamepadInput.LookSpeed:0.0}", MenuStyles.Rich);
-            PadMenu.Slider(GamepadInput.LookSpeed, 0.2f, 3f, 0.1f, "look speed", v => GamepadInput.LookSpeed = v);
-            GUILayout.Space(12);
-            GUILayout.Label($"Stick deadzone: {Mathf.RoundToInt(GamepadInput.Deadzone * 100)}%", MenuStyles.Rich);
-            PadMenu.Slider(GamepadInput.Deadzone, 0f, 0.5f, 0.01f, "deadzone", v => GamepadInput.Deadzone = v);
-            GUILayout.Space(12);
-            PadMenu.Toggle(GamepadInput.InvertY, " Invert stick up/down", toggle, v => GamepadInput.InvertY = v);
-            GUILayout.FlexibleSpace();
-            // Which pad the game sees and what it reads from it, for checking a setup.
-            GUILayout.Label("<color=#9aa>" + GamepadInput.Describe() + "</color>", MenuStyles.Rich);
             GUILayout.EndArea();
         }
 
@@ -233,6 +177,8 @@ namespace GravityPortals
             GUILayout.BeginArea(new Rect(r.x + 24, r.yMax - 64, r.width - 48, 50));
             GUILayout.BeginHorizontal();
             PadMenu.Button(manager.IsServer ? "Close lobby" : "Leave lobby", MenuStyles.Button, flow.Leave, "leave", GUILayout.Width(170));
+            GUILayout.Space(10);
+            PadMenu.Button("Settings", MenuStyles.Button, SettingsMenu.Open, null, GUILayout.Width(130));
             GUILayout.FlexibleSpace();
             if (manager.IsServer) PadMenu.Button("Next  >", MenuStyles.Big, lobby.ServerNext, "next", GUILayout.Width(220));
             else GUILayout.Label("Waiting for the host...", MenuStyles.PanelLabel);
