@@ -164,7 +164,8 @@ Aiming slows you to 75% of run speed. Moving or being in the air widens spread, 
 | Shot or blast | The attacker |
 | Falling into the void | Whoever hit you in the last 6 seconds; otherwise it counts as a suicide |
 | Lost in space, 5 s clear of every ring (Möbius Gyroscope only) | Same as a void fall |
-| Falling endlessly round a Pavilion, 3 times in 10 s | Same as a void fall |
+| Falling endlessly round a Pavilion: after 3 falls in 10 s, each further one costs 2 health | Same as a void fall, if it takes the last of your health |
+| Breaking out of a Pavilion's repeating space (should not happen) | Same as a void fall |
 | Your own explosive, or the respawn key | Suicide |
 | Crushed by a turning layer (The Turning Cube) | No points lost |
 
@@ -209,8 +210,8 @@ Each map is built round one spatial idea. A good map should make that idea clear
 |---|---|---|---|---|
 | Tri-Gravity Atrium | Three gravities share one hall | Fixed | No void | Built |
 | Tri-Gravity Atrium Large | Six gravities, one per face | Fixed | No void | Built |
-| Endless Pavilion | A space that repeats forever | Fixed | Endless fall | Built |
-| Shifting Pavilion | The same, rebuilt every match | Fixed | Endless fall | Built |
+| Endless Pavilion | A space that repeats forever | Fixed | Endless fall, small damage | Built |
+| Shifting Pavilion | The same, rebuilt every match | Fixed | Endless fall, small damage | Built |
 | Hollow Fortress | Six full arenas facing inward | Fixed | No void | Built |
 | Skybridge | A folded station and sideways bridges | Fixed | Void | Built |
 | Möbius Spin | Two rings with opposite gravity | Spin | Void | Built |
@@ -405,3 +406,4 @@ These are not decided. They are listed so they get decided on purpose.
 | 21 Nov 2026 | Turning layers crush, at no cost in points | A hazard, but not the player's own mistake |
 | 24 Nov 2026 | Mode and stage are voted on, with timers | The group chooses and nobody holds up the match |
 | 31 Dec 2026 | The Möbius Gyroscope's rings stay still | Comfort |
+| 31 Dec 2026 | Endless falls on the Pavilions no longer kill outright; long ones cost 2 health a loop | Instant death was too restrictive with the grapple, and fall speed is capped so you can always break out. The damage stops players falling forever to avoid being shot |

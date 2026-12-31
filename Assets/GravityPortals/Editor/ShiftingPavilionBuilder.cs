@@ -13,7 +13,7 @@ public static class ShiftingPavilionBuilder
 {
     const string ScenePath = "Assets/GravityPortals/Scenes/ShiftingPavilion.unity";
     const string VersionKey = "ClaudeTest.ShiftingPavilion.Version";
-    const int Version = 2; // 2 = brighter lighting
+    const int Version = 3; // 2 = brighter lighting; 3 = out-of-bounds box
 
     static ShiftingPavilionBuilder()
     {
@@ -33,6 +33,7 @@ public static class ShiftingPavilionBuilder
     {
         var materials = EndlessPavilionBuilder.Materials();
         EndlessPavilionBuilder.Atmosphere();
+        EndlessPavilionBuilder.OutOfBounds();
 
         var copies = new GameObject("Wrap-Around Copies").AddComponent<WrapAroundCopies>();
         copies.period = Vector3.one * PavilionLayout.CellSize;

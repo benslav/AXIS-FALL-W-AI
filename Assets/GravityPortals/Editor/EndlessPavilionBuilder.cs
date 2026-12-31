@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 /// <summary>
 /// "Endless Pavilion": traditional wooden rooms floating in a dark, foggy void, each facing a
 /// different direction, inside one cell of an endless lattice (every face of the space is a
-/// portal to the opposite face, so it repeats forever; falling forever counts as the void).
+/// portal to the opposite face, so it repeats forever; only breaking out of the cell is a void fall).
 ///
 /// The layout comes from <see cref="PavilionLayout"/> with a fixed seed, so it's the same map
 /// every match (the Shifting Pavilion uses the same generator with a new seed each match).
@@ -17,7 +17,7 @@ public static class EndlessPavilionBuilder
 {
     const string ScenePath = "Assets/GravityPortals/Scenes/EndlessPavilion.unity";
     const string VersionKey = "ClaudeTest.EndlessPavilion.Version";
-    const int Version = 7; // 2 = wrap-around portal walls; 3 = baked lattice copies; 4 = generated, varied layout; 5 = whole buildings and a city round them; 6 = brighter lighting; 7 = bridges and beams linking everything
+    const int Version = 8; // 2 = wrap-around portal walls; 3 = baked lattice copies; 4 = generated, varied layout; 5 = whole buildings and a city round them; 6 = brighter lighting; 7 = bridges and beams linking everything; 8 = out-of-bounds box
 
     /// <summary>The fixed layout. Picked for a good mix of room kinds and outdoor platforms.</summary>
     internal const int LayoutSeed = 12;
@@ -44,6 +44,7 @@ public static class EndlessPavilionBuilder
     {
         var materials = Materials();
         Atmosphere();
+        OutOfBounds();
 
         var layout = PavilionLayout.Generate(LayoutSeed);
         var result = PavilionBuilder.Build(layout, GravityArenaBuilder.GeometryRoot, materials,
@@ -86,6 +87,10 @@ public static class EndlessPavilionBuilder
             GravityArenaBuilder.LitMaterial("Pavilion Stone", new Color(0.46f, 0.44f, 0.42f), grid, new Vector2(3, 3)),
         };
     }
+
+    /// <summary>Kills anyone who gets out past the wrap walls, where they'd fall forever.</summary>
+    internal static void OutOfBounds() =>
+        new GameObject("Out Of Bounds").AddComponent<ArenaBounds>().bounds = PavilionLayout.OutOfBounds;
 
     internal static void Atmosphere()
     {

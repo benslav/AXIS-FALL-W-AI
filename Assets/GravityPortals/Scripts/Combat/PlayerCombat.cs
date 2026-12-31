@@ -750,7 +750,6 @@ namespace GravityPortals
         {
             crushSteps = 0;
             health.Value = 0;
-            fallWraps.Clear();
             ServerDie(this, current, false, crushed: true);
         }
 
@@ -758,21 +757,22 @@ namespace GravityPortals
         {
             bool pushed = lastAttacker != null && lastAttacker.IsSpawned && Time.time - lastHitTime < KnockOffCreditTime;
             health.Value = 0;
-            fallWraps.Clear();
             ServerDie(pushed ? lastAttacker : this, pushed ? lastAttackerWeapon : current, false, fell: true);
         }
 
-        // Endless fall on wrap-around maps: falling through the floor (or whatever is "down")
-        // again and again means you've fallen into the void.
+        // Endless fall on wrap-around maps (the Pavilions): you may fall as long as you like, but once
+        // you've gone through the floor (or whatever is "down") this often within the window, every
+        // further loop stings a little, so nobody can hide from being shot by falling forever.
         readonly Queue<float> fallWraps = new Queue<float>();
-        const int FallWrapsToDie = 3;
+        const int FreeFallWraps = 3;
         const float FallWrapWindow = 10f;
+        const int FallWrapDamage = 2;
 
         /// <summary>Server: called for every accepted portal pass.</summary>
         public void ServerNotePortalPass(Portal from, Vector3 gravity)
         {
             if (!IsServer || !alive.Value || from == null || !from.worldWrap) return;
-            // Swinging on the grapple round the endless lattice isn't falling into the void.
+            // Swinging on the grapple round the endless lattice isn't falling.
             if (controller.IsGrappling) { fallWraps.Clear(); return; }
             // Only passes straight down through the surface below you count, not walking
             // sideways through a wall.
@@ -781,12 +781,22 @@ namespace GravityPortals
             float now = Time.time;
             fallWraps.Enqueue(now);
             while (fallWraps.Count > 0 && fallWraps.Peek() < now - FallWrapWindow) fallWraps.Dequeue();
-            if (fallWraps.Count >= FallWrapsToDie) ServerFellIntoVoid();
+            if (fallWraps.Count > FreeFallWraps) ServerLoopSting(gravity);
+        }
+
+        void ServerLoopSting(Vector3 gravity)
+        {
+            if (Time.time < protectedUntil || LobbyState.HoldFire) return;
+            // The last of your health: an ordinary void fall, credited to whoever hit you just before.
+            if (health.Value <= FallWrapDamage) { ServerFellIntoVoid(); return; }
+            // Counts as damage for regen, or healing would outrun it.
+            ServerDamage(FallWrapDamage, OwnerClientId, -gravity.normalized, false, current);
         }
 
         void ServerDie(PlayerCombat attacker, int weaponIndex, bool headshot, bool fell = false, bool crushed = false)
         {
             alive.Value = false;
+            fallWraps.Clear();
             bool scoring = !LobbyState.MatchOver; // a void fall during the results still respawns you, but doesn't count
             if (scoring)
             {
