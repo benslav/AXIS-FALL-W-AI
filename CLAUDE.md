@@ -4,6 +4,16 @@ Multiplayer FPS where portals change your gravity. Unity 6000.6.8f1, URP, Netcod
 Unity Relay (com.unity.services.multiplayer 2.4.1), old Input Manager. All game code is in `Assets/GravityPortals`.
 GitHub: benslav/AXIS-FALL-W-AI (branch `main`).
 
+**Game design:** [GDD.md](GDD.md) says what the game is and why (pillars, rules, weapon and movement values, modes, maps, cut
+ideas, open questions). Read it before design work. It is a living document; keep it true as part of the same change:
+- Update it when a change alters something it describes: a value, control, rule, mode, map or status. Bug fixes, refactors
+  and other work players wouldn't notice don't need an entry. Bump its "Last updated" date.
+- Add a decision log row when the user decides, cuts or reverses something, with their reason. If they gave none, write
+  "Requested"; don't invent one.
+- Pillars, open questions and plans are the user's: propose changes to those and wait for a yes. Move an open question
+  into the design once they answer it.
+- Tell the user in a line what changed in it. Commit it with the change it describes, only when they ask for a commit.
+
 ## How the game works (non-obvious rules)
 
 - **Portal gravity rule** (`Portal.GravityAfterPass`): your *fall direction carries through the portal*
