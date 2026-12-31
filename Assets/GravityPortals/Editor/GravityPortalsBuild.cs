@@ -30,6 +30,7 @@ public static class GravityPortalsBuild
         "Assets/GravityPortals/Scenes/HollowFortress.unity",
         "Assets/GravityPortals/Scenes/Skybridge.unity",
         "Assets/GravityPortals/Scenes/MobiusSpin.unity",
+        "Assets/GravityPortals/Scenes/MobiusGyroscope.unity",
         "Assets/GravityPortals/Scenes/TheTesseract.unity",
         "Assets/GravityPortals/Scenes/TheTurningCube.unity",
         "Assets/GravityPortals/Scenes/PortalTestLab.unity",

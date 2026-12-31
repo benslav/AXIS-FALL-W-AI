@@ -5,12 +5,14 @@ namespace GravityPortals
     /// <summary>
     /// A map-wide gravity field: "down" depends on where you are. Only maps that place this
     /// component have one; everywhere else gravity is the usual fixed direction that changes only
-    /// through portals. It holds one of two fields:
+    /// through portals. It holds one of these fields:
     ///  - <see cref="SpinField"/>: a rotating station round the world Z axis. Down points straight
     ///    out from (or in toward) the axis, turning smoothly as you walk round a ring, with
     ///    optional spoke tunnels and a hub. On a ring it keeps the sign your gravity already has.
     ///  - <see cref="RoomField"/> (used when it has rooms): walk-anywhere cube rooms with rounded
     ///    edges (The Tesseract). Down follows the curve you stand on, onto any wall.
+    ///  - <see cref="CubeField"/>: the Turning Cube.
+    ///  - <see cref="GyroField"/>: concentric rings on different axes, walked on both faces.
     ///
     /// Players, crates and bolts call <see cref="Apply"/> every physics step and after a portal
     /// pass, and the server uses the same rule to validate movement. On these maps the player's
@@ -26,6 +28,9 @@ namespace GravityPortals
         [Tooltip("The turning cube: walk anywhere outside and inside; turning layers carry their gravity round. Used instead of the others when active.")]
         public CubeField cube = new CubeField { inside = new RoomField() };
 
+        [Tooltip("Gyroscope: concentric rings on different axes. Used instead of the others when it has any rings.")]
+        public GyroField gyro = new GyroField();
+
         /// <summary>The cube's pose right now (set by its driver; null = every layer in place).</summary>
         public CubePose CubePose { get; set; }
 
@@ -38,10 +43,12 @@ namespace GravityPortals
             if (Current == this) Current = null;
         }
 
-        bool UseCube => cube != null && cube.Active;
-        bool UseRooms => !UseCube && rooms != null && rooms.Active;
+        bool UseGyro => gyro != null && gyro.Active;
+        bool UseCube => !UseGyro && cube != null && cube.Active;
+        bool UseRooms => !UseGyro && !UseCube && rooms != null && rooms.Active;
 
         public Vector3 Resolve(Vector3 g, Vector3 p) =>
+            UseGyro ? gyro.Resolve(g, p - axisPoint) :
             UseCube ? cube.Resolve(g, p - axisPoint, CubePose) :
             UseRooms ? rooms.Resolve(g, p - axisPoint) : field.Resolve(g, p - axisPoint);
 
@@ -50,8 +57,12 @@ namespace GravityPortals
 
         /// <summary>Fallen off a ring into the void, or out of every room.</summary>
         public bool OutOfBounds(Vector3 p) =>
+            UseGyro ? gyro.OutOfBounds(p - axisPoint) :
             UseCube ? cube.OutOfBounds(p - axisPoint) :
             UseRooms ? rooms.OutOfBounds(p - axisPoint) : field.OutOfBounds(p - axisPoint);
+
+        /// <summary>On the gyroscope: clear of every ring (fine for a moment, not for long).</summary>
+        public bool Adrift(Vector3 p) => UseGyro && gyro.Adrift(p - axisPoint);
 
         /// <summary>Server check: does <paramref name="reported"/> match the field anywhere along the
         /// move from <paramref name="from"/> to <paramref name="to"/>? (The client works gravity out

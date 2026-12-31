@@ -41,4 +41,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/GravityPortals/Scenes/TheTurningCube.unity
     guid: 9f7e052bebb09e546854cb9ff5a81747
+  - enabled: 1
+    path: Assets/GravityPortals/Scenes/MobiusGyroscope.unity
+    guid: 285eb9cd7e6456d428b0ea6ded9b4d2c
   m_configObjects: {}

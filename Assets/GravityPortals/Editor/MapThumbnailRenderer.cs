@@ -16,7 +16,7 @@ public static class MapThumbnailRenderer
 {
     const string Folder = "Assets/GravityPortals/Resources/" + MainMenuUI.MapThumbnailsFolder;
     const string VersionKey = "ClaudeTest.MapThumbnails.Version";
-    const int Version = 1;
+    const int Version = 2;
     const int Width = 480, Height = 270;
 
     static MapThumbnailRenderer()

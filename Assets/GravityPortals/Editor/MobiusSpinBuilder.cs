@@ -65,7 +65,7 @@ public static class MobiusSpinBuilder
     }
 
     /// <summary>Faintly blue, see-through, glossy glass (URP Lit, transparent).</summary>
-    static Material GlassMaterial()
+    internal static Material GlassMaterial()
     {
         var mat = GravityArenaBuilder.LitMaterial("Station Glass", new Color(0.6f, 0.85f, 1f, 0.16f), null, Vector2.one);
         mat.SetFloat("_Surface", 1f);       // transparent
