@@ -296,9 +296,13 @@ A new map or mechanic that causes discomfort is changed or cut, however good the
 
 ## 8. Controls
 
+These are the defaults. Players can change them under Settings > Controls: each action has two keys or
+mouse buttons and two controller buttons, saved on that computer. A key only ever does one thing, so giving it to another
+action swaps the two. They can be changed mid-match from the pause menu. Looking, moving with the left stick, and Esc or Menu to pause are fixed.
+
 | Action | Keyboard and mouse | Gamepad |
 |---|---|---|
-| Move / look | WASD / mouse | Left stick / right stick, trackpad or gyro |
+| Move / look | WASD or arrow keys / mouse | Left stick / right stick, trackpad or gyro |
 | Sprint | Shift | Click left stick |
 | Jump, hold to bunny hop | Space | A |
 | Crouch, slide | Ctrl or C | B |
@@ -324,7 +328,9 @@ Gamepad support is *built, untested* on real hardware. A Steam Controller needs 
 - **Gravity:** the warning described above, plus a text readout of gravity and speed.
 - **Menus:** main menu, settings, lobby, both votes and results. All can be used with a controller, and text fields
   open an on-screen keyboard.
-- **Settings:** volume, fullscreen, FPS counter, and for the controller look speed, deadzone, invert and on/off.
+- **Settings:** mouse sensitivity, volume, fullscreen, FPS counter, key and button bindings, and for the controller look
+  speed, deadzone, invert and on/off. Open from the main menu, the lobby and the pause menu. The match
+  keeps going while they're open: you stand still and can be hit. On-screen prompts show the player's own bindings.
 
 The interface is functional rather than designed. It has had no visual design pass.
 
@@ -364,7 +370,7 @@ It also copies zips to Google Drive.
 ### Needs playtesting
 
 - Möbius Gyroscope: gate feel, comfort on the tight inner ring, and frame rate with 24 portal surfaces.
-- Gamepad support on a real controller, on Windows and especially Linux.
+- Gamepad support on a real controller, including rebinding its buttons, on Windows and especially Linux.
 
 ### Prepared but not built
 
@@ -405,3 +411,5 @@ These are not decided. They are listed so they get decided on purpose.
 | 21 Nov 2026 | Turning layers crush, at no cost in points | A hazard, but not the player's own mistake |
 | 24 Nov 2026 | Mode and stage are voted on, with timers | The group chooses and nobody holds up the match |
 | 31 Dec 2026 | The Möbius Gyroscope's rings stay still | Comfort |
+| 31 Dec 2026 | Controls can be changed in Settings | Requested |
+| 31 Dec 2026 | Settings can be opened during a match | Requested |
