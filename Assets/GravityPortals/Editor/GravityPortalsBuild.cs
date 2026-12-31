@@ -394,7 +394,7 @@ public static class GravityPortalsBuild
         else if (ok) EditorUtility.RevealInFinder(path);
     }
 
-    static bool Run(BuildTarget target, bool server, string folder, string executable, out string path)
+    internal static bool Run(BuildTarget target, bool server, string folder, string executable, out string path)
     {
         path = Path.Combine(OutputRoot, folder, executable);
         string label = $"{target}{(server ? " server" : "")}";

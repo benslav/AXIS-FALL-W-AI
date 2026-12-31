@@ -52,7 +52,7 @@ namespace GravityPortals
             GUI.Label(new Rect(0, h * 0.06f, w, 90), "AXIS-FALL", MenuStyles.Title);
             GUI.Label(new Rect(0, h * 0.06f + 80, w, 30), "<color=#7fe8ff>gravity portal arena</color>",
                 new GUIStyle(MenuStyles.Rich) { alignment = TextAnchor.MiddleCenter, fontSize = 18 });
-            GUI.Label(new Rect(w - 140, h - 30, 130, 24), $"v{Application.version}", new GUIStyle(MenuStyles.Rich) { alignment = TextAnchor.MiddleRight });
+            GUI.Label(new Rect(w - 310, h - 30, 300, 24), $"v{Application.version}", new GUIStyle(MenuStyles.Rich) { alignment = TextAnchor.MiddleRight });
 
             if (flow == null)
             {

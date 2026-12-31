@@ -139,3 +139,10 @@ checks have caught real bugs (two disconnected portal rings, chain drops, clippe
   through the itch app), and also
   zips them and copies them to `G:\My Drive\AXIS-FALL Builds` (Google Drive for desktop), which the user shares with
   a friend. Players on different versions are refused with a message.
+- **Test builds** (private, not a release): Tools > Gravity Portals > Build > Test Build for Syncthing, or `Tools/build-syncthing.sh`
+  from a terminal on Linux (works with the Editor open: it builds from a copy in `Builds/.syncthing-project`, including
+  uncommitted changes). Both replace `Builds/syncthing-builds/{Windows,Linux}` only when both builds succeed; Syncthing sends that
+  folder to the user's devices. The version becomes `<release>-dev.<yyyyMMddHHmm>`, so test builds can't join release players.
+  On Linux devices start `Linux/play.sh`: it plays from a checked copy, so syncing never touches a running game. The script
+  doesn't run the map builders: after bumping a builder's `Version`, rebuild that scene first (Editor, or batch mode
+  `-executeMethod <Builder>.Build`).
