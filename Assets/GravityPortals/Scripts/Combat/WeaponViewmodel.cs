@@ -15,7 +15,7 @@ namespace GravityPortals
         static readonly Vector3[] AimPositions =
         {
             new Vector3(0f, -0.083f, 0.3f),   // Pulse Rifle: rear sight block tops out at 0.08
-            new Vector3(0f, -0.1f, 0.32f),    // Plasma Launcher: glowing sight bulb on top
+            new Vector3(0f, -0.115f, 0.34f),  // Rocket Launcher: glowing sight post on top
             new Vector3(0f, -0.11f, 0.3f),    // Rail Sniper (hidden behind the scope overlay anyway)
         };
         bool aiming;
@@ -81,16 +81,20 @@ namespace GravityPortals
             Part(rifle, PrimitiveType.Cylinder, light, new Vector3(0, 0.015f, 0.33f), new Vector3(0.026f, 0.1f, 0.026f), Quaternion.Euler(90, 0, 0));
             muzzles[WeaponDefs.Rifle] = Marker(rifle, new Vector3(0, 0.015f, 0.44f));
 
-            // Plasma Launcher
-            var launcher = Group("Plasma Launcher", WeaponDefs.Launcher);
+            // Rocket Launcher: a long tube with a flared mouth, the next rocket's nose showing in it.
+            var launcher = Group("Rocket Launcher", WeaponDefs.Launcher);
             Color orange = WeaponDefs.Get(WeaponDefs.Launcher).Accent;
-            Box(launcher, metal, new Vector3(0, 0, 0.02f), new Vector3(0.12f, 0.12f, 0.38f));
-            Part(launcher, PrimitiveType.Cylinder, light, new Vector3(0, 0.02f, 0.26f), new Vector3(0.075f, 0.16f, 0.075f), Quaternion.Euler(90, 0, 0));
-            Glow(launcher, PrimitiveType.Cylinder, new Vector3(0, 0.02f, 0.16f), new Vector3(0.09f, 0.006f, 0.09f), Quaternion.Euler(90, 0, 0), orange);
-            Glow(launcher, PrimitiveType.Cylinder, new Vector3(0, 0.02f, 0.3f), new Vector3(0.09f, 0.006f, 0.09f), Quaternion.Euler(90, 0, 0), orange);
-            Glow(launcher, PrimitiveType.Sphere, new Vector3(0, 0.075f, -0.05f), new Vector3(0.06f, 0.035f, 0.1f), Quaternion.identity, orange);
-            Box(launcher, light, new Vector3(0, -0.1f, -0.04f), new Vector3(0.04f, 0.1f, 0.05f), Quaternion.Euler(-10, 0, 0));
-            muzzles[WeaponDefs.Launcher] = Marker(launcher, new Vector3(0, 0.02f, 0.43f));
+            var tube = Quaternion.Euler(90, 0, 0);
+            Part(launcher, PrimitiveType.Cylinder, metal, new Vector3(0, 0.01f, 0.05f), new Vector3(0.12f, 0.34f, 0.12f), tube);
+            Part(launcher, PrimitiveType.Cylinder, light, new Vector3(0, 0.01f, 0.37f), new Vector3(0.15f, 0.035f, 0.15f), tube);
+            Part(launcher, PrimitiveType.Cylinder, light, new Vector3(0, 0.01f, -0.27f), new Vector3(0.145f, 0.03f, 0.145f), tube);
+            Glow(launcher, PrimitiveType.Cylinder, new Vector3(0, 0.01f, 0.32f), new Vector3(0.135f, 0.006f, 0.135f), tube, orange);
+            Glow(launcher, PrimitiveType.Sphere, new Vector3(0, 0.01f, 0.4f), new Vector3(0.08f, 0.08f, 0.09f), Quaternion.identity, orange * 0.6f);
+            Box(launcher, light, new Vector3(0, 0.08f, 0.02f), new Vector3(0.03f, 0.03f, 0.1f));
+            Glow(launcher, PrimitiveType.Cube, new Vector3(0, 0.105f, 0.05f), new Vector3(0.01f, 0.02f, 0.01f), Quaternion.identity, orange);
+            Box(launcher, light, new Vector3(0, -0.1f, 0.0f), new Vector3(0.04f, 0.12f, 0.05f), Quaternion.Euler(-10, 0, 0));
+            Box(launcher, metal, new Vector3(0, -0.085f, 0.18f), new Vector3(0.035f, 0.08f, 0.045f));
+            muzzles[WeaponDefs.Launcher] = Marker(launcher, new Vector3(0, 0.01f, 0.48f));
 
             // Rail Sniper: long barrel, scope on top, glowing rails.
             var sniper = Group("Rail Sniper", WeaponDefs.Sniper);

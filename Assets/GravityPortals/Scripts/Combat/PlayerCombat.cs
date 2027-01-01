@@ -42,9 +42,9 @@ namespace GravityPortals
     {
         public const int MaxHealth = 100;
 
-        [Tooltip("Networked plasma bolt the server spawns.")]
+        [Tooltip("Networked rocket the server spawns.")]
         public NetworkObject projectilePrefab;
-        [Tooltip("Networked grenade the server spawns when you throw one (G).")]
+        [Tooltip("Networked grenade the server spawns when you throw one.")]
         public NetworkObject grenadePrefab;
         public float respawnDelay = 3f;
         [Tooltip("Spawn protection after respawning (seconds).")]
@@ -187,7 +187,7 @@ namespace GravityPortals
         {
             if (!IsOwner || !IsSpawned) return;
             damageFlash = Mathf.MoveTowards(damageFlash, 0f, Time.deltaTime * 1.5f);
-            if (!alive.Value || LobbyState.HoldFire) { SetScoped(false); return; }
+            if (!alive.Value || LobbyState.HoldFire) { SetScoped(false); DropCharge(); return; }
 
             bool locked = Cursor.lockState == CursorLockMode.Locked;
 
@@ -209,7 +209,7 @@ namespace GravityPortals
             }
             if (Controls.Down(GameAction.Reload, locked)) StartReload();
             if (Controls.Down(GameAction.Respawn, false) || PadSelfDestruct(locked)) SelfDestructRpc();
-            if (locked && Controls.Down(GameAction.Grenade)) ThrowGrenade();
+            ChargeGrenade(locked);
 
             // Aim down sights: iron sights, or the full scope on the sniper.
             SetScoped(locked && def.ScopeFov > 0f && Controls.Held(GameAction.Aim) && Time.time >= switchEnd && reloadEnd < 0f);
@@ -310,9 +310,10 @@ namespace GravityPortals
             }
             else if (!IsServer)
             {
-                // Joining players see their bolt instantly; the server's real one is hidden from them.
-                PreviewBolt.Launch(origin + direction * 0.6f, direction * def.ProjectileSpeed,
-                    controller.GravityDirection, def.Accent, GetComponentsInChildren<Collider>());
+                // Joining players see their rocket instantly; the server's real one is hidden from them.
+                if (PointBlank(origin, direction, out var blocked)) PredictSelfBlast(blocked.point, blocked.normal, current);
+                else PreviewBolt.Launch(this, current, origin + direction * 0.6f, direction * def.ProjectileSpeed,
+                    controller.GravityDirection, GetComponentsInChildren<Collider>());
             }
 
             FireRpc((byte)current, origin, direction);
@@ -424,8 +425,7 @@ namespace GravityPortals
             ShotFxRpc(new ShotPath { Weapon = weaponIndex, Count = 1, Points = new[] { origin + direction * 0.6f } });
 
             // Point-blank into a wall: explode right there instead of spawning inside it.
-            if (Physics.Raycast(origin, direction, out var blocked, 0.8f, ~0, QueryTriggerInteraction.Ignore)
-                && !IsPlayerCollider(blocked.collider))
+            if (PointBlank(origin, direction, out var blocked))
             {
                 ServerExplosion(blocked.point, blocked.normal, weaponIndex, OwnerClientId);
                 ExplosionFxRpc(blocked.point + blocked.normal * 0.1f, weaponIndex);
@@ -446,23 +446,60 @@ namespace GravityPortals
             body.Body.linearVelocity = direction * def.ProjectileSpeed;
         }
 
+        static bool PointBlank(Vector3 origin, Vector3 direction, out RaycastHit hit) =>
+            Physics.Raycast(origin, direction, out hit, 0.8f, ~0, QueryTriggerInteraction.Ignore) && !IsPlayerCollider(hit.collider);
+
+        /// <summary>Owner, not hosting: the push from your own rocket, the moment your preview of it lands. The
+        /// server does everything else (damage, other players) and leaves this to us (see <see cref="ServerExplosion"/>).</summary>
+        public void PredictSelfBlast(Vector3 point, Vector3 normal, int weaponIndex)
+        {
+            if (!IsOwner || !alive.Value) return;
+            var def = WeaponDefs.Get(weaponIndex);
+            Vector3 origin = point + normal * 0.1f;
+            if (BlastReaches(def, BlastSources(origin, def.SplashRadius), origin, normal, controller.Body.position,
+                    controller.transform.up, controller, true, out float falloff, out Vector3 push))
+                controller.AddVelocity(BlastPush(def, true, falloff, push));
+        }
+
         // ================================================================== grenades
 
         int grenades, serverGrenades;
         float nextThrow;
         double serverNextThrow;
+        bool grenadePressed;
+        float chargeStart = -1f; // when the button went down, -1 = not charging
 
-        void ThrowGrenade()
+        /// <summary>0 = just pressed, 1 = as far as it goes.</summary>
+        float GrenadeCharge => chargeStart < 0f ? 0f : Mathf.Clamp01((Time.time - chargeStart) / WeaponDefs.GrenadeChargeTime);
+
+        /// <summary>Hold to throw further, let go to throw. Opening a menu or dying keeps the grenade.</summary>
+        void ChargeGrenade(bool locked)
+        {
+            if (!locked) { DropCharge(); return; }
+            if (Controls.Down(GameAction.Grenade)) grenadePressed = true;
+            if (grenadePressed && chargeStart < 0f && grenades > 0 && Time.time >= nextThrow) chargeStart = Time.time;
+            if (Controls.Held(GameAction.Grenade)) return;
+            if (chargeStart >= 0f) ThrowGrenade(GrenadeCharge);
+            DropCharge();
+        }
+
+        void DropCharge()
+        {
+            grenadePressed = false;
+            chargeStart = -1f;
+        }
+
+        void ThrowGrenade(float charge)
         {
             if (grenades <= 0 || Time.time < nextThrow || grenadePrefab == null) return;
             grenades--;
             nextThrow = Time.time + WeaponDefs.GrenadeCooldown;
-            Sfx.Play2D(SoundBank.Jump, 0.5f, 1.5f);
-            ThrowRpc(controller.EyePosition, controller.AimRotation * Vector3.forward);
+            Sfx.Play2D(SoundBank.Jump, 0.5f, Mathf.Lerp(1.5f, 1.1f, charge));
+            ThrowRpc(controller.EyePosition, controller.AimRotation * Vector3.forward, charge);
         }
 
         [Rpc(SendTo.Server)]
-        void ThrowRpc(Vector3 origin, Vector3 direction, RpcParams rpcParams = default)
+        void ThrowRpc(Vector3 origin, Vector3 direction, float charge, RpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId || !alive.Value || grenadePrefab == null) return;
             if (LobbyState.HoldFire) return;
@@ -471,6 +508,7 @@ namespace GravityPortals
             if (now < serverNextThrow - 0.1) return; // a little slack for network bunching
             var me = net.AcceptedState;
             if (Vector3.Distance(origin, me.Position) > controller.eyeHeight + 2.5f + me.Velocity.magnitude * 0.2f) return;
+            charge = charge >= 0f ? Mathf.Min(charge, 1f) : 0f; // (also turns NaN into 0)
             serverGrenades--;
             serverNextThrow = now + WeaponDefs.GrenadeCooldown;
             direction.Normalize();
@@ -490,7 +528,7 @@ namespace GravityPortals
                     Physics.IgnoreCollision(own, gc);
             obj.Spawn(true);
             // Thrown with a little loft (against your own gravity) and some of your own speed.
-            body.Body.linearVelocity = direction * WeaponDefs.GrenadeThrowSpeed - me.Gravity.normalized * 2.5f + me.Velocity * 0.5f;
+            body.Body.linearVelocity = direction * WeaponDefs.GrenadeThrowSpeed(charge) - me.Gravity.normalized * 2.5f + me.Velocity * 0.5f;
             body.Body.angularVelocity = Random.onUnitSphere * 8f;
         }
 
@@ -507,29 +545,16 @@ namespace GravityPortals
             {
                 if (!pc.IsSpawned || !pc.alive.Value) continue;
                 var s = pc.net.AcceptedState;
-                Vector3 up = s.Rotation * Vector3.up;
-                float seg = pc.controller.CapsuleHalfHeight - pc.controller.CapsuleRadius;
-
-                // The nearest way the blast reaches this player.
-                float distance = float.MaxValue;
-                Vector3 push = normal;
-                foreach (var src in sources)
-                {
-                    Vector3 closest = CombatTrace.ClosestPointOnSegment(s.Position - up * seg, s.Position + up * seg, src.Origin);
-                    float d = Mathf.Max(0f, Vector3.Distance(closest, src.Origin) - pc.controller.CapsuleRadius);
-                    if (d > def.SplashRadius || d >= distance || !Reaches(src, origin, closest)) continue;
-                    distance = d;
-                    Vector3 away = closest - src.Origin;
-                    push = away.sqrMagnitude > 1e-4f ? away.normalized : src.Exit != null ? src.Exit.Normal : normal;
-                }
-                if (distance > def.SplashRadius) continue;
-
-                float falloff = 1f - distance / def.SplashRadius;
-                float damage = Mathf.Lerp(def.MinSplashDamage, def.Damage, falloff);
                 bool self = pc.OwnerClientId == shooterClientId;
+                if (!BlastReaches(def, sources, origin, normal, s.Position, s.Rotation * Vector3.up, pc.controller, self,
+                        out float falloff, out Vector3 push)) continue;
+
+                float damage = Mathf.Lerp(def.MinSplashDamage, def.Damage, falloff);
                 if (self) damage *= def.SelfDamageScale;
 
-                pc.net.KnockbackRpc(push * def.Knockback * Mathf.Lerp(0.35f, 1f, falloff));
+                // A joined player's own rocket has already pushed them on their machine (PredictSelfBlast).
+                bool predicted = self && weaponIndex == WeaponDefs.Launcher && pc.OwnerClientId != NetworkManager.ServerClientId;
+                if (!predicted) pc.net.KnockbackRpc(BlastPush(def, self, falloff, push));
                 pc.ServerDamage(Mathf.RoundToInt(damage), shooterClientId, push, false, weaponIndex);
             }
 
@@ -562,6 +587,31 @@ namespace GravityPortals
                     rb.AddExplosionForce(def.Knockback, src.Origin, def.SplashRadius, 0f, ForceMode.VelocityChange);
                 }
         }
+
+        /// <summary>Does a blast reach this player, how strongly (1 at the centre, 0 at the edge), and which way does it
+        /// push? Takes the nearest way in: directly, or through a portal.</summary>
+        static bool BlastReaches(WeaponDef def, List<BlastSource> sources, Vector3 origin, Vector3 normal, Vector3 position,
+            Vector3 up, GravityPlayerController body, bool self, out float falloff, out Vector3 push)
+        {
+            float seg = body.CapsuleHalfHeight - body.CapsuleRadius;
+            float distance = float.MaxValue;
+            push = normal;
+            foreach (var src in sources)
+            {
+                Vector3 closest = CombatTrace.ClosestPointOnSegment(position - up * seg, position + up * seg, src.Origin);
+                float d = Mathf.Max(0f, Vector3.Distance(closest, src.Origin) - body.CapsuleRadius);
+                if (d > def.SplashRadius || d >= distance || !Reaches(src, origin, closest)) continue;
+                distance = d;
+                // Your own rocket pushes on your middle, not your feet: one that lands a step away still lifts you.
+                Vector3 away = (self && def.SelfKnockback > 0f ? position + up * 0.3f : closest) - src.Origin;
+                push = away.sqrMagnitude > 1e-4f ? away.normalized : src.Exit != null ? src.Exit.Normal : normal;
+            }
+            falloff = 1f - distance / def.SplashRadius;
+            return distance <= def.SplashRadius;
+        }
+
+        static Vector3 BlastPush(WeaponDef def, bool self, float falloff, Vector3 push) =>
+            push * ((self && def.SelfKnockback > 0f ? def.SelfKnockback : def.Knockback) * Mathf.Lerp(0.35f, 1f, falloff));
 
         /// <summary>One way a blast reaches: straight from where it went off (no portals), or out of
         /// a portal it went off in front of, from the matching point behind the linked portal.</summary>
@@ -911,7 +961,7 @@ namespace GravityPortals
                 gun.transform.localPosition = new Vector3(0.28f, -0.22f, 0.32f);
                 gun.transform.localScale = i == WeaponDefs.Rifle ? new Vector3(0.07f, 0.09f, 0.6f)
                     : i == WeaponDefs.Sniper ? new Vector3(0.06f, 0.08f, 0.95f)
-                    : new Vector3(0.15f, 0.15f, 0.55f);
+                    : new Vector3(0.15f, 0.15f, 0.8f); // the launcher's tube
                 var r = gun.GetComponent<Renderer>();
                 r.sharedMaterial = CombatFx.Unlit;
                 CombatFx.SetColor(r, Color.Lerp(def.Accent, Color.black, 0.35f));
@@ -1028,6 +1078,16 @@ namespace GravityPortals
             GUI.Label(new Rect(w - 260, h - 56, 240, 30), $"{ammo[current]} / {def.MagazineSize}", right);
             GUI.Label(new Rect(w - 260, h - 82, 240, 26), def.Name, new GUIStyle(right) { fontSize = 14 });
             GUI.Label(new Rect(w - 260, h - 104, 240, 24), $"Grenades ({Controls.Prompt(GameAction.Grenade)}): {grenades}", new GUIStyle(right) { fontSize = 13 });
+            if (chargeStart >= 0f)
+            {
+                // How hard the grenade will go; white once it can't go further.
+                float charge = GrenadeCharge;
+                GUI.color = new Color(0f, 0f, 0f, 0.5f);
+                GUI.DrawTexture(new Rect(cx - 60, cy + 52, 120, 6), white);
+                GUI.color = charge >= 1f ? Color.white : WeaponDefs.GrenadeDef.Accent;
+                GUI.DrawTexture(new Rect(cx - 60, cy + 52, 120 * charge, 6), white);
+                GUI.color = Color.white;
+            }
             if (reloadEnd > 0f)
             {
                 float p = 1f - (reloadEnd - Time.time) / def.ReloadTime;

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace GravityPortals
 {
     /// <summary>
-    /// A thrown grenade. Server-simulated like the plasma bolt: it falls along the thrower's gravity
+    /// A thrown grenade. Server-simulated like the rocket: it falls along the thrower's gravity
     /// (and follows any gravity field), bounces off walls, goes through portals with its speed and
     /// spin carried across like everything else, and explodes when its fuse runs out. Damage and
     /// knockback are worked out on the server (<see cref="PlayerCombat.ServerExplosion"/>).

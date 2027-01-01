@@ -652,7 +652,9 @@ namespace GravityPortals
             }
             else if (canJump && wantsJump)
             {
-                vertical = gravityUp * jumpSpeed;
+                // Jumping just as a blast throws you up adds to it, the same as jumping just before (rocket jumps).
+                float lift = Time.time - lastBlastTime < 0.2f ? Mathf.Max(0f, Vector3.Dot(vertical, gravityUp)) : 0f;
+                vertical = gravityUp * (jumpSpeed + lift);
                 grounded = false;
                 wasGrounded = false;
                 jumpedSinceGrounded = true;
@@ -1189,12 +1191,19 @@ namespace GravityPortals
             recoilYaw += side;
         }
 
+        const float maxBlastSpeed = 45f;
+        float lastBlastTime = -10f;
+
+        /// <summary>A shove from an explosion.</summary>
         public void AddVelocity(Vector3 change)
         {
             if (!IsLocallyControlled || Body.isKinematic) return;
-            Body.linearVelocity += change;
+            Vector3 before = Body.linearVelocity;
+            // One blast after another can't push you past what the server's movement check accepts.
+            Body.linearVelocity = Vector3.ClampMagnitude(before + change, Mathf.Max(before.magnitude, maxBlastSpeed));
             grounded = false;
             noGroundUntil = Time.time + 0.1f;
+            lastBlastTime = Time.time;
         }
 
         /// <summary>Dead players stop moving and can't be hit or collided with.</summary>
@@ -1251,7 +1260,7 @@ namespace GravityPortals
             string pick = pad ? "" : $"{P(GameAction.Rifle)}/{P(GameAction.Launcher)}/{P(GameAction.Sniper)} or ";
             return $"{move}, {P(GameAction.Sprint)} sprint, {P(GameAction.Jump)} jump, {P(GameAction.Fire)} fire, " +
                 $"{P(GameAction.Aim)} aim, {P(GameAction.Grapple)} grapple (hold), {P(GameAction.Crouch)} crouch/slide " +
-                $"(jump while sliding to launch), {P(GameAction.Reload)} reload, {P(GameAction.Grenade)} grenade, " +
+                $"(jump while sliding to launch), {P(GameAction.Reload)} reload, {P(GameAction.Grenade)} grenade (hold to throw further), " +
                 $"{pick}{P(GameAction.NextWeapon)}/{P(GameAction.PreviousWeapon)} switch weapon, {P(GameAction.Scores)} scores (hold), " +
                 $"{P(GameAction.Respawn)} respawn{(pad ? " (hold), Menu pause." : ", Esc release mouse.")}";
         }

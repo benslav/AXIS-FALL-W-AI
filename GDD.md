@@ -76,7 +76,7 @@ same to you. Death costs three seconds, so the loop restarts quickly.
 - **Walk through a doorway** and you come out upright relative to the exit door, whatever its orientation.
 - The result snaps to the nearest axis within 30 degrees, so small tilts do not leave you leaning.
 
-The same rule applies to players, props, grenades and plasma bolts. It took several rounds of playtesting to settle.
+The same rule applies to players, props, grenades and rockets. It took several rounds of playtesting to settle.
 The original brief had gravity follow the exit portal's own surface; that version was replaced.
 
 ### Portal behaviour
@@ -85,7 +85,7 @@ The original brief had gravity follow the exit portal's own surface; that versio
 |---|---|
 | View | A live view of the other side. The Tesseract shows portals seen through portals, up to three deep |
 | Momentum | Speed carries through and turns with the portal |
-| Shots | Hitscan shots, bolts and grenades pass through |
+| Shots | Hitscan shots, rockets and grenades pass through |
 | Explosions | Blast damage reaches through a nearby opening if the line is clear |
 | Grapple | Aiming at a portal doesn't hook anything: the rope cannot pass through |
 | Look | A clean opening with a thin coloured edge. The glowing frame and shimmer were removed on request |
@@ -115,8 +115,15 @@ Movement is quick and stacks: each technique feeds speed into the next.
 | Bunny hop | Builds up to 20 m/s | Hold jump to hop on landing. Faster speed from portals or the grapple is kept, not added to |
 | Slide | Starts at 8 m/s, adds 3, up to 15 m/s | Speeds up downhill; ends below 4.5 m/s |
 | Bullet jump | 15 m/s where you look, at least 9.5 m/s up | Jump out of a slide; 0.5 s between launches |
+| Rocket jump | 17 m/s away from the blast, about 11 m high | Jump and fire at your feet; costs about 25 health |
 
 There is no air drag. Momentum lasts until you land.
+
+### Rocket jumping
+
+Your own rocket pushes on your middle, not your feet, so one that lands a step away still lifts you. Straight down gives
+height; firing behind you while running trades height for distance, about 30 m. Jumping just before or just after the blast works
+equally well. It works off walls and ceilings and in any gravity. Blasts can't push you past 45 m/s.
 
 ### Grappling hook
 
@@ -141,19 +148,21 @@ Hold to hook any solid surface you can aim at, with no practical range limit. Le
 
 Everyone carries all three guns and two grenades. There are no pickups or loadouts.
 
-| | Pulse Rifle | Plasma Launcher | Rail Sniper |
+| | Pulse Rifle | Rocket Launcher | Rail Sniper |
 |---|---|---|---|
-| **Role** | All-round, tracking | Area damage, knockback | Long range, precision |
-| **Type** | Hitscan, automatic | Projectile, 30 m/s | Hitscan, single shot |
+| **Role** | All-round, tracking | Area damage, knockback, rocket jumping | Long range, precision |
+| **Type** | Hitscan, automatic | Projectile, 40 m/s, flies straight | Hitscan, single shot |
 | **Damage** | 14 body, 28 head | 90 at the centre, 15 at the edge | 50 body, 125 head |
 | **Kills in** | 8 body or 4 head shots | 2 hits | 2 body shots or 1 headshot |
 | **Magazine / reload** | 30 / 1.9 s | 4 / 2.4 s | 4 / 2.6 s |
 | **Time between shots** | 0.11 s | 0.85 s | 1.1 s |
 | **Aiming** | Iron sights | Iron sights | Scope; very inaccurate from the hip |
-| **Other** | | 4 m blast, 15 m/s knockback, 40% self-damage | 500 m range |
+| **Other** | | 4 m blast, 15 m/s knockback, 30% self-damage | 500 m range |
 
 **Grenades:** two per life, 2.2 s fuse, 95 damage at the centre and 12 at the edge, 5.5 m blast, 14 m/s knockback,
-50% self-damage. They bounce, follow the thrower's gravity and go through portals.
+50% self-damage. They bounce, follow the thrower's gravity and go through portals. Hold the button to throw further,
+from 9 m/s for a tap (about 5 m) to 28 m/s after 1 second (about 35 m). It leaves your hand, and the fuse
+starts, when you let go. A bar under the crosshair shows the charge.
 
 Aiming slows you to 75% of run speed. Moving or being in the air widens spread, except on the launcher.
 
@@ -309,7 +318,7 @@ action swaps the two. They can be changed mid-match from the pause menu. Looking
 | Fire / aim | Left / right mouse | RT / LT |
 | Reload | R | X |
 | Switch weapon | 1, 2, 3 or wheel | Y, D-pad left and right |
-| Grenade | G | RB |
+| Grenade, hold to throw further | G | RB |
 | Grapple (hold) | F | LB |
 | Scores (hold) | Tab | View |
 | Respawn, costs a point | K | Hold D-pad down |
@@ -370,6 +379,7 @@ It also copies zips to Google Drive.
 ### Needs playtesting
 
 - Möbius Gyroscope: gate feel, comfort on the tight inner ring, and frame rate with 24 portal surfaces.
+- Rocket jumping as a player who joined (not the host), and whether it makes any map too easy to cross.
 - Gamepad support on a real controller, including rebinding its buttons, on Windows and especially Linux.
 
 ### Prepared but not built
@@ -413,3 +423,5 @@ These are not decided. They are listed so they get decided on purpose.
 | 31 Dec 2026 | The Möbius Gyroscope's rings stay still | Comfort |
 | 31 Dec 2026 | Controls can be changed in Settings | Requested |
 | 31 Dec 2026 | Settings can be opened during a match | Requested |
+| 31 Dec 2026 | The Rocket Launcher replaced the Plasma Launcher, with rocket jumping | Requested |
+| 31 Dec 2026 | Holding the grenade button throws further | Requested |

@@ -45,10 +45,10 @@ namespace GravityPortals
 
         static float LauncherSample(float t)
         {
-            float sweep = Sine(t, Mathf.Lerp(320f, 55f, Mathf.Clamp01(t * 3f))) * Mathf.Exp(-t * 7f);
-            float hiss = Noise() * Mathf.Exp(-t * 14f) * 0.4f;
-            float wobble = Sine(t, 18f) * 0.15f + 1f;
-            return (sweep * wobble + hiss) * 0.8f;
+            // A thump out of the tube, then the motor's roar tailing off.
+            float thump = Sine(t, Mathf.Lerp(130f, 45f, Mathf.Clamp01(t * 6f))) * Mathf.Exp(-t * 14f);
+            float roar = Noise() * Mathf.Clamp01(t * 25f) * Mathf.Exp(-t * 7f) * 0.55f;
+            return (thump + roar) * 0.8f;
         }
 
         static float ExplosionSample(float t)

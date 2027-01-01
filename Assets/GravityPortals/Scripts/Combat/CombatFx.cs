@@ -86,6 +86,17 @@ namespace GravityPortals
             f.velocity = velocity;
         }
 
+        /// <summary>A puff of rocket smoke that swells and is gone.</summary>
+        public static void Smoke(Vector3 point)
+        {
+            var puff = Sphere("Smoke", point, new Color(0.42f, 0.42f, 0.45f));
+            var f = puff.AddComponent<FxFade>();
+            f.lifetime = 0.45f;
+            f.startScale = Vector3.one * Random.Range(0.16f, 0.24f);
+            f.endScale = Vector3.zero;
+            f.velocity = Random.insideUnitSphere * 0.6f;
+        }
+
         /// <summary>Burst of sparks in every direction (deaths, respawns).</summary>
         public static void Burst(Vector3 point, Color color, int count, float speed)
         {

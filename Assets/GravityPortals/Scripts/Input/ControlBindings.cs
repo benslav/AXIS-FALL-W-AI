@@ -282,8 +282,9 @@ namespace GravityPortals
                 case GameAction.Crouch: return "Crouch / slide";
                 case GameAction.Grapple: return "Grapple (hold)";
                 case GameAction.Aim: return "Aim";
+                case GameAction.Grenade: return "Grenade (hold)";
                 case GameAction.Rifle: return "Pulse Rifle";
-                case GameAction.Launcher: return "Plasma Launcher";
+                case GameAction.Launcher: return "Rocket Launcher";
                 case GameAction.Sniper: return "Rail Sniper";
                 case GameAction.NextWeapon: return "Next weapon";
                 case GameAction.PreviousWeapon: return "Previous weapon";

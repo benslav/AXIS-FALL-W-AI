@@ -21,11 +21,13 @@ namespace GravityPortals
         public float RecoilUp;         // degrees per shot
         public float RecoilSide;       // max random degrees per shot
         public float ProjectileSpeed;
+        public float ProjectileGravity; // m/s²: 0 flies dead straight
         public float SplashRadius;
         public int MinSplashDamage;
         public float SelfDamageScale;
         public float Knockback;        // m/s at the center of an explosion
-        public float ScopeFov;         // aiming (right mouse) zooms to this field of view
+        public float SelfKnockback;    // the same for whoever fired it, pushed from under their middle (rocket jumping); 0 = like anyone else
+        public float ScopeFov;         // aiming zooms to this field of view
         public bool Scope;             // a real scope: black scope overlay and the gun hidden (else iron sights)
         public float ScopedSpread;     // degrees while scoped and steady
         public float ScopedMovingSpread; // degrees while scoped and moving or airborne
@@ -53,11 +55,12 @@ namespace GravityPortals
             },
             new WeaponDef
             {
-                Name = "Plasma Launcher", Kind = WeaponKind.Projectile, MagazineSize = 4, FireInterval = 0.85f,
+                // Rocket jumping: fire at your feet as you jump. The launch is strong and costs about a quarter of your health.
+                Name = "Rocket Launcher", Kind = WeaponKind.Projectile, MagazineSize = 4, FireInterval = 0.85f,
                 Automatic = false, ReloadTime = 2.4f, Damage = 90, HeadshotMultiplier = 1f,
                 Spread = 0f, MovingSpread = 0f, RecoilUp = 4.5f, RecoilSide = 0.8f, ScopeFov = 65f,
-                ProjectileSpeed = 30f, SplashRadius = 4f, MinSplashDamage = 15, SelfDamageScale = 0.4f,
-                Knockback = 15f, Accent = new Color(1f, 0.45f, 0.1f),
+                ProjectileSpeed = 40f, ProjectileGravity = 0f, SplashRadius = 4f, MinSplashDamage = 15, SelfDamageScale = 0.3f,
+                Knockback = 15f, SelfKnockback = 17f, Accent = new Color(1f, 0.45f, 0.1f),
             },
             new WeaponDef
             {
@@ -71,11 +74,14 @@ namespace GravityPortals
             },
         };
 
-        /// <summary>The grenade: thrown with G alongside any gun, so it isn't one of the weapons in <see cref="All"/>.
+        /// <summary>The grenade: thrown with its own button alongside any gun, so it isn't one of the weapons in <see cref="All"/>.
         /// Its index only names it (kill feed, explosion effects).</summary>
         public const int Grenade = 3;
         public const int GrenadesPerLife = 2;
-        public const float GrenadeThrowSpeed = 15f;
+        // The longer the button is held, the harder the throw (m/s): a tap drops it a few metres off.
+        public const float GrenadeMinThrow = 9f, GrenadeMaxThrow = 28f;
+        public const float GrenadeChargeTime = 1f;
+        public static float GrenadeThrowSpeed(float charge) => Mathf.Lerp(GrenadeMinThrow, GrenadeMaxThrow, charge);
         public const float GrenadeFuse = 2.2f;
         public const float GrenadeCooldown = 0.8f;
 

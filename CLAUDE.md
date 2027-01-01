@@ -29,7 +29,10 @@ ideas, open questions). Read it before design work. It is a living document; kee
   the near clip. Each of these fixed a visible blip the user reported; keep them.
 - **Networking**: owner-simulated movement, server-validated (speed, gravity only changes via a real portal pass,
   pass must start at the entrance and end at its exit). Server-authoritative hits with lag compensation
-  (`NetworkGravityPlayer.StateAt`). Props/bolts are server-simulated.
+  (`NetworkGravityPlayer.StateAt`). Props/rockets are server-simulated, except
+  the push a joined player's own rocket gives them: `PreviewBolt` applies it on their machine (`PredictSelfBlast`) and the
+  server skips it, or a rocket jump would lose height to the round trip. The rocket prefab is still named `PlasmaBolt`;
+  its looks come from `Rocket` at runtime.
 - **Session flow**: `MainMenu` scene (build index 0) is also the lobby. Its NetworkManager persists across maps
   (`SessionFlow`); the copies that arrive with each map scene are destroyed (`NetworkHud.Awake`,
   `SessionFlow.Awake`). Players are spawned by `SessionFlow` when a map finishes loading (session NetworkManager

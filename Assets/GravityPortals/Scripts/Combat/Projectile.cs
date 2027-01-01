@@ -5,8 +5,8 @@ using UnityEngine;
 namespace GravityPortals
 {
     /// <summary>
-    /// Plasma bolt. Server-simulated: it flies under its own (light) gravity, goes through
-    /// portals like everything else (its gravity switches too), and explodes on contact.
+    /// A rocket. Server-simulated: it flies straight, goes through portals like everything else,
+    /// and explodes on contact. (The prefab is still called PlasmaBolt, from the weapon before it.)
     /// Damage and knockback are worked out on the server.
     /// </summary>
     [RequireComponent(typeof(GravityBody))]
@@ -16,10 +16,11 @@ namespace GravityPortals
 
         [HideInInspector] public int weaponIndex = WeaponDefs.Launcher;
 
-        // Synced so the shooter's client can hide this bolt (it shows its own preview instead).
+        // Synced so the shooter's client can hide this rocket (it shows its own preview instead).
         readonly NetworkVariable<ulong> shooter = new NetworkVariable<ulong>();
 
         GravityBody body;
+        Rocket look;
         bool exploded;
         float spawnTime;
 
@@ -29,14 +30,20 @@ namespace GravityPortals
             set => shooter.Value = value; // server, before Spawn
         }
 
-        void Awake() => body = GetComponent<GravityBody>();
+        void Awake()
+        {
+            var def = WeaponDefs.Get(weaponIndex);
+            body = GetComponent<GravityBody>();
+            body.gravityStrength = def.ProjectileGravity;
+            look = Rocket.Attach(gameObject, def.Accent);
+        }
 
         public override void OnNetworkSpawn()
         {
             spawnTime = Time.time;
             if (!IsServer && shooter.Value == NetworkManager.LocalClientId)
             {
-                foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = false;
+                look.Hide();
                 foreach (var l in GetComponentsInChildren<Light>()) l.enabled = false;
             }
         }
@@ -77,7 +84,7 @@ namespace GravityPortals
         void ExplodeFxRpc(Vector3 point, Vector3 normal)
         {
             var def = WeaponDefs.Get(weaponIndex);
-            foreach (var r in GetComponentsInChildren<Renderer>()) r.enabled = false;
+            look.Hide();
             CombatFx.Explosion(point + normal * 0.1f, def.SplashRadius, def.Accent);
             Sfx.Play3D(SoundBank.Explosion, point, 1f, Random.Range(0.9f, 1.1f), 80f);
         }
