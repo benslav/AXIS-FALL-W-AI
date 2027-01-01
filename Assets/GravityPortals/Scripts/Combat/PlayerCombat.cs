@@ -762,18 +762,17 @@ namespace GravityPortals
 
         // Endless fall on wrap-around maps (the Pavilions): you may fall as long as you like, but once
         // you've gone through the floor (or whatever is "down") this often within the window, every
-        // further loop stings a little, so nobody can hide from being shot by falling forever.
+        // further loop hurts, so nobody can hide from being shot by falling forever. The grapple gives no
+        // grace: loops count while hooked too, or a quick hook would reset it over and over.
         readonly Queue<float> fallWraps = new Queue<float>();
         const int FreeFallWraps = 3;
         const float FallWrapWindow = 10f;
-        const int FallWrapDamage = 2;
+        const int FallWrapDamage = 5;
 
         /// <summary>Server: called for every accepted portal pass.</summary>
         public void ServerNotePortalPass(Portal from, Vector3 gravity)
         {
             if (!IsServer || !alive.Value || from == null || !from.worldWrap) return;
-            // Swinging on the grapple round the endless lattice isn't falling.
-            if (controller.IsGrappling) { fallWraps.Clear(); return; }
             // Only passes straight down through the surface below you count, not walking
             // sideways through a wall.
             if (Vector3.Angle(from.Normal, -gravity) > 30f) return;
