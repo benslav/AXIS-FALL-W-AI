@@ -61,9 +61,6 @@ namespace GravityPortals
             UseCube ? cube.OutOfBounds(p - axisPoint) :
             UseRooms ? rooms.OutOfBounds(p - axisPoint) : field.OutOfBounds(p - axisPoint);
 
-        /// <summary>On the gyroscope: clear of every ring (fine for a moment, not for long).</summary>
-        public bool Adrift(Vector3 p) => UseGyro && gyro.Adrift(p - axisPoint);
-
         /// <summary>Server check: does <paramref name="reported"/> match the field anywhere along the
         /// move from <paramref name="from"/> to <paramref name="to"/>? (The client works gravity out
         /// at the start of its step, and on a tight curve it turns noticeably within one move.)</summary>

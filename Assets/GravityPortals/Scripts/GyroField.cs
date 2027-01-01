@@ -32,10 +32,8 @@ namespace GravityPortals
         public float farHeight = 7.4f;
         [Tooltip("How far past a ring's edge the same blend takes.")]
         public float edgeBlend = 4f;
-        [Tooltip("Falling this close to the centre is falling into the core.")]
-        public float coreRadius = 7f;
         [Tooltip("Falling this far out is falling into space.")]
-        public float voidRadius = 80f;
+        public float voidRadius = 200f;
 
         public bool Active => rings != null && rings.Length > 0;
 
@@ -74,22 +72,8 @@ namespace GravityPortals
             return Vector3.Dot(g, p) >= 0f ? outward : -outward;
         }
 
-        /// <summary>Clear of every ring's walkways. Nothing slows you in the air, so a fast jump off an
-        /// edge can circle the core without ever landing; the server ends that (see PlayerCombat).</summary>
-        public bool Adrift(Vector3 p)
-        {
-            foreach (var ring in rings)
-            {
-                float along = Vector3.Dot(p, ring.axis);
-                if (Mathf.Abs(along) < halfWidth + 1f && Mathf.Abs((p - ring.axis * along).magnitude - ring.radius) < farHeight) return false;
-            }
-            return true;
-        }
-
-        public bool OutOfBounds(Vector3 p)
-        {
-            float d = p.sqrMagnitude;
-            return d < coreRadius * coreRadius || d > voidRadius * voidRadius;
-        }
+        /// <summary>Lost in space, a long way past the rings. The middle is a solid core, and there is no
+        /// limit on staying off the rings: orbiting is part of the map.</summary>
+        public bool OutOfBounds(Vector3 p) => p.sqrMagnitude > voidRadius * voidRadius;
     }
 }

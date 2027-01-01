@@ -77,6 +77,9 @@ public static class GravityArenaBuilder
     /// <summary>Set by a layout to override the camera's background (e.g. to match fog).</summary>
     internal static Color? CameraBackground;
 
+    /// <summary>Set by a layout that needs to see further than the usual 300 m.</summary>
+    internal static float? CameraFarClip;
+
     internal static Transform GeometryRoot => geometryRoot;
     internal static Transform LightRoot => lightRoot;
     internal static Material PortalMaterial => portalMat;
@@ -244,7 +247,8 @@ public static class GravityArenaBuilder
         camGo.transform.LookAt(target);
         var cam = camGo.AddComponent<Camera>();
         cam.nearClipPlane = 0.05f;
-        cam.farClipPlane = 300f;
+        cam.farClipPlane = CameraFarClip ?? 300f;
+        CameraFarClip = null;
         cam.fieldOfView = 80f;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = CameraBackground ?? new Color(0.02f, 0.025f, 0.04f);

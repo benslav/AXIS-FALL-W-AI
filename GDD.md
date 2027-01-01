@@ -163,7 +163,6 @@ Aiming slows you to 75% of run speed. Moving or being in the air widens spread, 
 |---|---|
 | Shot or blast | The attacker |
 | Falling into the void | Whoever hit you in the last 6 seconds; otherwise it counts as a suicide |
-| Lost in space, 5 s clear of every ring (Möbius Gyroscope only) | Same as a void fall |
 | Falling endlessly round a Pavilion: after 3 falls in 10 s, each further one costs 5 health, grappling or not | Same as a void fall, if it takes the last of your health |
 | Breaking out of a Pavilion's repeating space (should not happen) | Same as a void fall |
 | Your own explosive, or the respawn key | Suicide |
@@ -215,7 +214,7 @@ Each map is built round one spatial idea. A good map should make that idea clear
 | Hollow Fortress | Six full arenas facing inward | Fixed | No void | Built |
 | Skybridge | A folded station and sideways bridges | Fixed | Void | Built |
 | Möbius Spin | Two rings with opposite gravity | Spin | Void | Built |
-| Möbius Gyroscope | Three rings, both faces, one circuit | Ring | Core or space | Built, untested |
+| Möbius Gyroscope | Three rings, both faces, one circuit | Ring | Space, but only 200 m out | Built, untested |
 | The Tesseract | Rooms joined like a 4D cube | Walk anywhere | No void | Built |
 | The Turning Cube | A puzzle cube that turns under you | Walk anywhere | Only if flung far away | Built |
 | Portal Test Lab | 24 rooms, one per portal case | Fixed | | Built, for testing |
@@ -255,6 +254,10 @@ ring to a glass hub, whose long sightlines make it the natural sniper's nest.
 Three rings on perpendicular axes, nested like a gyroscope's gimbals. Both faces of every ring are walkable. Twelve
 gates join them into one loop: keep walking the same way and you visit all six faces and return to where you
 started, about 1,390 m in all. Glass lanes in the floors show players on the other side beneath your feet. The rings do not move.
+
+The space round the rings is part of the map. There is no air drag, so a fast jump or a grapple can put you in orbit for as long
+as you like, and space only kills you 200 m from the centre. The glowing core is sealed in a solid glass ball: you hit it and can
+hook it, and hitscan shots pass through as they do through the floor glass.
 
 ### The Tesseract
 
@@ -407,4 +410,7 @@ These are not decided. They are listed so they get decided on purpose.
 | 24 Nov 2026 | Mode and stage are voted on, with timers | The group chooses and nobody holds up the match |
 | 31 Dec 2026 | The Möbius Gyroscope's rings stay still | Comfort |
 | 31 Dec 2026 | Endless falls on the Pavilions no longer kill outright; long ones cost 2 health a loop | Instant death was too restrictive with the grapple, and fall speed is capped so you can always break out. The damage stops players falling forever to avoid being shot |
+| 31 Dec 2026 | Orbiting the Möbius Gyroscope is allowed forever | It becomes a feature instead of a death |
+| 31 Dec 2026 | The Gyroscope's deadly space starts at 200 m, not 80 m | Room to grapple further out without worrying about dying |
+| 31 Dec 2026 | The Gyroscope's core is solid instead of deadly | Requested |
 | 31 Dec 2026 | Pavilion fall damage raised from 2 to 5 a loop, and the grapple no longer resets the count | At 2 you died far too slowly, and a quick hook could reset it over and over |

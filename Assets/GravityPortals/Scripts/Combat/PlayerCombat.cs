@@ -690,33 +690,9 @@ namespace GravityPortals
             var area = ArenaBounds.Current;
             Vector3 at = net.AcceptedState.Position;
             bool fell = (area != null && !area.Contains(at))
-                || (SpinGravity.Current != null && SpinGravity.Current.OutOfBounds(at)) // off a spinning ring
-                || LostInSpace(at);
+                || (SpinGravity.Current != null && SpinGravity.Current.OutOfBounds(at)); // off a spinning ring
             if (fell) ServerFellIntoVoid();
             else if (ServerCaughtByCube()) ServerCrushed();
-        }
-
-        // The gyroscope: drifting round the rings without landing for this long is a fall into space.
-        const float AdriftLimit = 5f, AdriftReset = 1f;
-        float adriftTime, landedTime;
-
-        bool LostInSpace(Vector3 at)
-        {
-            if (SpinGravity.Current == null) return false;
-            if (SpinGravity.Current.Adrift(at))
-            {
-                landedTime = 0f;
-                adriftTime += Time.fixedDeltaTime;
-            }
-            else
-            {
-                // Just sweeping past a ring doesn't count as being back on one.
-                landedTime += Time.fixedDeltaTime;
-                if (landedTime >= AdriftReset) adriftTime = 0f;
-            }
-            if (adriftTime < AdriftLimit) return false;
-            adriftTime = 0f;
-            return true;
         }
 
         // The turning cube: a turning layer sweeping through you (when you're not riding it) crushes you.

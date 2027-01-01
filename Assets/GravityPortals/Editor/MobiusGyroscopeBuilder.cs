@@ -12,7 +12,7 @@ public static class MobiusGyroscopeBuilder
 {
     const string ScenePath = "Assets/GravityPortals/Scenes/MobiusGyroscope.unity";
     const string VersionKey = "ClaudeTest.MobiusGyroscope.Version";
-    const int Version = 1;
+    const int Version = 2; // 2 = solid core, space pushed out
     const string MeshPath = "Assets/GravityPortals/Meshes/MobiusGyroscopeGeometry.asset";
 
     static MobiusGyroscopeBuilder()
@@ -26,6 +26,7 @@ public static class MobiusGyroscopeBuilder
     public static void Build()
     {
         GravityArenaBuilder.CameraBackground = new Color(0.01f, 0.012f, 0.025f);
+        GravityArenaBuilder.CameraFarClip = MobiusGyroscopeLayout.ViewDistance;
         // Overview from a corner, so all three rings show as open hoops.
         GravityArenaBuilder.BuildScene(ScenePath, Layout, new Vector3(-62f, 48f, -78f), Vector3.zero);
     }
@@ -51,6 +52,11 @@ public static class MobiusGyroscopeBuilder
             GravityArenaBuilder.PortalMaterial, GravityArenaBuilder.PortalViewMaterialAsset);
         foreach (var go in result.Boxes)
         {
+            if (go.name == MobiusGyroscopeLayout.CoreName)
+            {
+                go.AddComponent<SphereCollider>().radius = MobiusGyroscopeLayout.CoreRadius;
+                go.AddComponent<ShootThrough>(); // like the floor glass
+            }
             GameObjectUtility.SetStaticEditorFlags(go, (StaticEditorFlags)~0);
             // Floor glass: solid to walk on, but shots (and portal sight checks) go straight through.
             if (go.name.EndsWith(": Glass") && go.GetComponent<Collider>() != null) go.AddComponent<ShootThrough>();

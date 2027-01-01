@@ -96,8 +96,9 @@ Each has an `EditorPrefs` version key; bumping its `Version` const makes it rebu
   laps, joined by `Circuit` into one loop: keep walking the same way and you visit all six faces and end up where you started.
   Glass lanes in the floors (`ShootThrough`) show players on the other face. Gravity is `SpinGravity.gyro` (`GyroField`:
   square to a ring's axis near its band, straight from the centre elsewhere, blended so it never jumps; the sign only flips
-  at a gate). Falls inward land on a ring further in or in the core (`CoreRadius` 13 m); 5 s clear of every ring also counts as a void fall (`PlayerCombat.LostInSpace`: there is no air drag, so a fast jump can orbit); falls
-  outward on a ring further out or in space
+  at a gate). Falls inward land on a ring further in or on the core, a solid glass ball (`CoreRadius` 8 m; keep it solid:
+  gravity flips for anyone crossing the exact centre); falls outward on a ring further out or into space, which kills only
+  past `VoidRadius` (200 m). There is no air drag, so players can orbit forever, which is a feature (the user's choice)
 - `TurningCubeBuilder` ("The Turning Cube": a hollow 3x3x3 cube of 14 m pieces, 42 m across, walkable all over
   outside (gravity into the cube, rounded edges) and inside (Tesseract-style `RoomField`); layout data in `CubeLayout`).
   Only the six outer layers turn (never the middle slices: the centres are bolted to the core's axles and only spin,
