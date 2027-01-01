@@ -74,7 +74,13 @@ Each has an `EditorPrefs` version key; bumping its `Version` const makes it rebu
   `FortressLayout`, one colour palette per face, breakable shoji screens via `BreakableScreen` + `PlayerCombat`)
 - `SkybridgeBuilder` (folded space station: floor and ceiling 40 m apart joined by a hull bend on +X, ~10 scaffolding
   bridges at random spanning floor to ceiling, sideways gravity on their 26 m walkways with airlock doors at both ends;
-  floor and ceiling furnished separately at random; layout data in `SkybridgeLayout`, fixed `Seed`)
+  floor and ceiling furnished separately at random; layout data in `SkybridgeLayout`, fixed `Seed`). The bend (the "fold") is
+  walkable from floor to ceiling: `SpinGravity.fold` (`FoldField`) turns gravity only for those already pulled into it, close to
+  its surface (walking on, or landing at up to 70 degrees); to everyone else it's a roof, and gravity off the fold stays fixed
+  (leaving it in the air settles on the nearest axis, so from its middle half you keep +X, into the fold).
+  A landing that jumps gravity rolls the view like a portal (`GravityPlayerController.settling`). Visible force fields
+  (`ForceField.shader`) cap the three open sides and `VoidBounds` kills on touching them. `FallLanes` only steers bridge
+  placement: changing it rearranges the map
 - `MobiusSpinBuilder` (shown as "Möbius Spin" via `MapList.Pretty`; Skybridge station materials; built at scale
   `MobiusSpinLayout.S` (1.5: tubes 6 m across); spin-gravity
   station: two concentric rings round world Z, outer walkway gravity outward,

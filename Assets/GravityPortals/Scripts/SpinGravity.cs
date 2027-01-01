@@ -13,6 +13,7 @@ namespace GravityPortals
     ///    edges (The Tesseract). Down follows the curve you stand on, onto any wall.
     ///  - <see cref="CubeField"/>: the Turning Cube.
     ///  - <see cref="GyroField"/>: concentric rings on different axes, walked on both faces.
+    ///  - <see cref="FoldField"/>: a bend joining a floor to a ceiling (Skybridge); fixed gravity elsewhere.
     ///
     /// Players, crates and bolts call <see cref="Apply"/> every physics step and after a portal
     /// pass, and the server uses the same rule to validate movement. On these maps the player's
@@ -31,6 +32,9 @@ namespace GravityPortals
         [Tooltip("Gyroscope: concentric rings on different axes. Used instead of the others when it has any rings.")]
         public GyroField gyro = new GyroField();
 
+        [Tooltip("A floor bent round into a ceiling. Used instead of the others when it has a radius.")]
+        public FoldField fold = new FoldField();
+
         /// <summary>The cube's pose right now (set by its driver; null = every layer in place).</summary>
         public CubePose CubePose { get; set; }
 
@@ -43,11 +47,13 @@ namespace GravityPortals
             if (Current == this) Current = null;
         }
 
-        bool UseGyro => gyro != null && gyro.Active;
-        bool UseCube => !UseGyro && cube != null && cube.Active;
-        bool UseRooms => !UseGyro && !UseCube && rooms != null && rooms.Active;
+        bool UseFold => fold != null && fold.Active;
+        bool UseGyro => !UseFold && gyro != null && gyro.Active;
+        bool UseCube => !UseFold && !UseGyro && cube != null && cube.Active;
+        bool UseRooms => !UseFold && !UseGyro && !UseCube && rooms != null && rooms.Active;
 
         public Vector3 Resolve(Vector3 g, Vector3 p) =>
+            UseFold ? fold.Resolve(g, p - axisPoint) :
             UseGyro ? gyro.Resolve(g, p - axisPoint) :
             UseCube ? cube.Resolve(g, p - axisPoint, CubePose) :
             UseRooms ? rooms.Resolve(g, p - axisPoint) : field.Resolve(g, p - axisPoint);
@@ -57,6 +63,7 @@ namespace GravityPortals
 
         /// <summary>Fallen off a ring into the void, or out of every room.</summary>
         public bool OutOfBounds(Vector3 p) =>
+            UseFold ? false : // the map's ArenaBounds decides
             UseGyro ? gyro.OutOfBounds(p - axisPoint) :
             UseCube ? cube.OutOfBounds(p - axisPoint) :
             UseRooms ? rooms.OutOfBounds(p - axisPoint) : field.OutOfBounds(p - axisPoint);
@@ -67,9 +74,9 @@ namespace GravityPortals
         public static bool MatchesAlong(Vector3 reported, Vector3 previous, Vector3 from, Vector3 to, float tolerance)
         {
             if (Current == null) return Vector3.Angle(reported, previous) < tolerance;
-            if (Current.UseRooms || Current.UseCube)
+            if (Current.UseFold || Current.UseRooms || Current.UseCube)
             {
-                // The room field depends on the gravity you have (it only takes over close to it),
+                // These fields depend on the gravity you have (it only takes over close to it),
                 // and over one update a walk round a curve turns it a long way: follow it along the
                 // move in small steps, as the client did.
                 Vector3 g = previous;
@@ -86,6 +93,13 @@ namespace GravityPortals
         }
 
         // ------------------------------------------------------------------ the turning cube
+
+        /// <summary>True on a map with a bend from floor to ceiling.</summary>
+        public static bool IsFold => Current != null && Current.UseFold;
+
+        /// <summary>Did gravity jump between these two steps (landing on the bend at a slant, or flying
+        /// off it), rather than turn with a curve underfoot?</summary>
+        public static bool FoldJump(Vector3 before, Vector3 after) => IsFold && Vector3.Angle(before, after) > Current.fold.followAngle;
 
         /// <summary>True on the turning cube.</summary>
         public static bool IsCube => Current != null && Current.UseCube;

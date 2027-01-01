@@ -43,7 +43,7 @@ public static class MobiusGyroscopeBuilder
             Color c = MobiusGyroscopeLayout.RingColor[i];
             materials[MobiusGyroscopeLayout.MatRingHull + i] = GravityArenaBuilder.LitMaterial($"Gyroscope {names[i]} Hull",
                 Color.Lerp(new Color(0.44f, 0.45f, 0.47f), c, 0.15f), grid, new Vector2(2, 1));
-            materials[MobiusGyroscopeLayout.MatRingGlow + i] = GravityArenaBuilder.EmissiveMaterial($"Gyroscope {names[i]} Glow", c * 2.5f);
+            materials[MobiusGyroscopeLayout.MatRingGlow + i] = GravityArenaBuilder.EmissiveMaterial($"Gyroscope {names[i]} Glow", c * 1.2f);
         }
         SkybridgeBuilder.Atmosphere();
 

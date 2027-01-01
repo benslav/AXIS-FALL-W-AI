@@ -10,7 +10,7 @@
 | **Engine** | Unity 6 (URP), Netcode for GameObjects, Unity Relay |
 | **Distribution** | itch.io, updated through the itch app |
 | **Status** | Playable prototype, version 0.1.x |
-| **Last updated** | 31 December 2026 |
+| **Last updated** | 1 January 2027 |
 
 This document says what the game is and why. [CLAUDE.md](CLAUDE.md) says how it is built. Numbers here were
 read from the code on the date above; where the two disagree, the code is right and this document needs updating.
@@ -95,7 +95,7 @@ The original brief had gravity follow the exit portal's own surface; that versio
 
 | Kind | How it works | Maps |
 |---|---|---|
-| **Fixed** | Changes only through a portal | Atriums, Pavilions, Hollow Fortress, Skybridge, Portal Test Lab |
+| **Fixed** | Changes only through a portal | Atriums, Pavilions, Hollow Fortress, Portal Test Lab, Skybridge (except on its fold) |
 | **Spin and ring** | Points out from or in toward a centre and turns as you walk round. Only a portal flips it | Möbius Spin, Möbius Gyroscope |
 | **Walk anywhere** | Follows rounded edges, so you can walk from floor to wall to ceiling | The Tesseract, The Turning Cube |
 
@@ -162,6 +162,7 @@ Aiming slows you to 75% of run speed. Moving or being in the air widens spread, 
 | Cause | Credit |
 |---|---|
 | Shot or blast | The attacker |
+| Touching a force field (Skybridge) | Same as a void fall |
 | Falling into the void | Whoever hit you in the last 6 seconds; otherwise it counts as a suicide |
 | Falling endlessly round a Pavilion: after 3 falls in 10 s, each further one costs 5 health, grappling or not | Same as a void fall, if it takes the last of your health |
 | Breaking out of a Pavilion's repeating space (should not happen) | Same as a void fall |
@@ -212,7 +213,7 @@ Each map is built round one spatial idea. A good map should make that idea clear
 | Endless Pavilion | A space that repeats forever | Fixed | Endless fall, small damage | Built |
 | Shifting Pavilion | The same, rebuilt every match | Fixed | Endless fall, small damage | Built |
 | Hollow Fortress | Six full arenas facing inward | Fixed | No void | Built |
-| Skybridge | A folded station and sideways bridges | Fixed | Void | Built |
+| Skybridge | A folded station and sideways bridges | Fixed; follows the fold | Visible force fields | Built |
 | Möbius Spin | Two rings with opposite gravity | Spin | Space, but only far out | Built |
 | Möbius Gyroscope | Three rings, both faces, one circuit | Ring | Space, but only 200 m out | Built, untested |
 | The Tesseract | Rooms joined like a 4D cube | Walk anywhere | No void | Built |
@@ -242,6 +243,12 @@ its own colour: warm orange floor, deep red ceiling and four moonlit blues for t
 A space station whose deck folded back over itself, leaving floor and ceiling 40 m apart. About ten scaffolding bridges
 join them. On a bridge, down is sideways into its deck, and airlock doors at both ends get you on and off. The floor
 and ceiling are laid out differently on purpose.
+
+The fold is a way across on foot: walk onto it from the floor and it carries you round to the ceiling, or back, with your
+gravity turning as you go. It is a floor only to players whose gravity already pulls them into it, including anyone who falls
+onto it from a bridge. Grapple away from its middle half and it stays your floor, so
+you fall back onto it. To everyone else, such as players whose gravity points out to space, it is just a roof or a wall. The
+three open sides are capped with glowing red force fields that kill on touch. There is no other death zone you can reach.
 
 ### Möbius Spin
 
@@ -418,3 +425,6 @@ These are not decided. They are listed so they get decided on purpose.
 | 31 Dec 2026 | The Gyroscope's core is solid instead of deadly | Requested |
 | 31 Dec 2026 | Pavilion fall damage raised from 2 to 5 a loop, and the grapple no longer resets the count | At 2 you died far too slowly, and a quick hook could reset it over and over |
 | 31 Dec 2026 | Möbius Spin: no death zone inside the inner ring, and deadly space pushed far out | Death zones felt too restrictive with the grapple |
+| 1 Jan 2027 | Skybridge's fold can be walked to change sides; to players whose gravity doesn't pull them into it, it stays a roof | Requested |
+| 1 Jan 2027 | Skybridge's invisible death zones replaced, for now, by visible force fields on the open sides | Requested, as part of loosening the death zones |
+| 1 Jan 2027 | Grappling off the middle of Skybridge's fold keeps the fold as your floor | Snapping to the floor or ceiling there felt wrong; halfway between the two is nicer |

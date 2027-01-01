@@ -6,13 +6,13 @@ namespace GravityPortals
     /// <summary>
     /// "Skybridge": a space station whose deck folded back over itself. The floor (down = -Y) and
     /// the ceiling (down = +Y) are its two halves, 40 m apart, joined round a hull bend on the +X
-    /// side; the other edges are torn, open to the void. Scaffolding bridges run from floor to
+    /// side; the other edges are torn, open to space. Scaffolding bridges run from floor to
     /// ceiling at random spots: on a bridge your "down" is sideways into its deck, and an airlock
     /// door at each end of its walkway (every walkway the same length) gets you on and off. A few
     /// more door pairs link the floor and ceiling directly. The floor and ceiling are laid out
     /// separately at random (reactor below, command deck above, modules, containers, conduits,
-    /// barriers), so they don't match. Doors leave you upright; falling off a bridge or a plane's
-    /// edge is a fall into the void.
+    /// barriers), so they don't match. Doors leave you upright. Visible force fields cap the torn
+    /// sides, and touching one kills; the fold is a way round from floor to ceiling on foot.
     ///
     /// Generated from a fixed seed (same map every match). Pure data in the Pavilion's
     /// containers, built by <see cref="PavilionBuilder"/>.
@@ -30,16 +30,37 @@ namespace GravityPortals
         public const int MatHullFloor = 0, MatHullCeiling = 1, MatSteel = 2, MatHazard = 3, MatDarkSteel = 4,
             MatLight = 5, MatFloorGlow = 6, MatCeilingGlow = 7, MatGrate = 8;
         public const int MaterialCount = 9;
+        public const int MatForceField = MaterialCount; // this map only (the Möbius maps share the ones above)
 
         public static readonly string[] PlaneNames = { "Floor", "Ceiling" };
 
-        /// <summary>The void: leave this and you've fallen. On the +X side it stops just past the
-        /// planes' edge, so anyone flung toward the fold dies before reaching its curve.</summary>
-        public static readonly Bounds VoidBounds = new Bounds(new Vector3(-3.5f, Gap * 0.5f, 0f), new Vector3(73f, Gap + 30f, 2f * HalfZ + 16f));
+        /// <summary>Visible force fields cap the three torn sides, this far past the decks' edges...</summary>
+        public const float FieldOffset = 0.6f;
+        /// <summary>The fields' hexagons: a whole number along the side wall, so that the pattern carries on
+        /// round both corners with a hexagon folded evenly over each.</summary>
+        public const float FieldCell = 2f * (HalfZ + FieldOffset) / 64f;
+        /// <summary>...and you die when your middle is this far past the edge: as you touch the field.</summary>
+        public const float FieldTouch = 0.2f;
 
-        /// <summary>The fold: the floor and ceiling are one deck bent back round this curve.</summary>
+        /// <summary>Leave this and you're dead. On the open sides it is the force fields. The other sides are
+        /// behind the decks and the fold's hull, where nobody can get: only a safety net.</summary>
+        public static readonly Bounds VoidBounds = Box(new Vector3(-HalfX - FieldTouch, -15f, -HalfZ - FieldTouch),
+            new Vector3(HalfX + FoldRadius + 15f, Gap + 15f, HalfZ + FieldTouch));
+
+        /// <summary>How far falls off a bridge are kept clear when placing bridges. Only for that: changing it
+        /// rearranges the map.</summary>
+        static readonly Bounds FallLanes = new Bounds(new Vector3(-3.5f, Gap * 0.5f, 0f), new Vector3(73f, Gap + 30f, 2f * HalfZ + 16f));
+
+        static Bounds Box(Vector3 min, Vector3 max) => new Bounds((min + max) * 0.5f, max - min);
+
+        /// <summary>The fold: the floor and ceiling are one deck bent back round this curve. You can walk round it
+        /// from one to the other (<see cref="Gravity"/>).</summary>
         public static readonly Vector3 FoldCentre = new Vector3(HalfX, Gap * 0.5f, 0f);
         public const float FoldRadius = Gap * 0.5f;
+
+        /// <summary>This map's gravity round the fold (the scene's <see cref="SpinGravity"/> gets a copy,
+        /// centred on <see cref="FoldCentre"/>). Everywhere else it's fixed.</summary>
+        public static FoldField Gravity() => new FoldField { radius = FoldRadius };
 
         static readonly Color[] PairColors =
         {
@@ -130,6 +151,7 @@ namespace GravityPortals
                 for (int p = 0; p < 2; p++) { PlaneFrame(p); Furnish(p); }
                 DirectDoors();
                 Fold();
+                ForceFields();
                 Stars();
                 Link();
             }
@@ -168,9 +190,8 @@ namespace GravityPortals
                     Vector3 Size(float l, float hgt, float t) => alongZ ? new Vector3(t, hgt, l) : new Vector3(l, hgt, t);
                     if (Vector3.Dot(rot * outward, Vector3.right) > 0.9f)
                     {
-                        // The fold side: a barrier keeps you off the bend.
-                        B("Fold Barrier", outward * (half - 0.3f) + Vector3.up * 0.6f, Size(length, 1.2f, 0.4f), MatDarkSteel);
-                        B("Fold Barrier Stripe", outward * (half - 0.3f) + Vector3.up * 1.22f, Size(length, 0.05f, 0.42f), MatHazard, collide: false);
+                        // The fold side: open, with a painted line where the deck starts to bend.
+                        B("Fold Line", outward * (half - 0.3f) + Vector3.up * 0.01f, Size(length, 0.02f, 0.4f), MatHazard, collide: false);
                         continue;
                     }
                     // A torn edge: a low lip, then ragged plates and snapped beams over the void.
@@ -205,7 +226,7 @@ namespace GravityPortals
             static Rect2[] FallRects(Vector3 deck, Vector3 n)
             {
                 Vector3 across = new Vector3(Mathf.Abs(n.z), 0f, Mathf.Abs(n.x));
-                var b = VoidBounds;
+                var b = FallLanes;
                 float reach = n.x > 0.5f ? deck.x - b.min.x : n.x < -0.5f ? b.max.x - deck.x : n.z > 0.5f ? deck.z - b.min.z : b.max.z - deck.z;
                 var rects = new Rect2[2];
                 for (int s = 0; s < 2; s++)
@@ -566,16 +587,90 @@ namespace GravityPortals
                     Vector3 radial = new Vector3(Mathf.Cos(rad), Mathf.Sin(rad), 0f);
                     var spin = AxisAngle(Vector3.forward, theta + 90f); // local x along the curve, local y inward
                     bool lower = i < segments / 2;
-                    B("Fold Hull", FoldCentre + radial * (R + t * 0.5f), new Vector3(chord, t, 2f * HalfZ), lower ? MatHullFloor : MatHullCeiling, localRot: spin);
-                    for (float z = -HalfZ + 8f; z < HalfZ; z += 16f)
-                        B("Fold Light Ring", FoldCentre + radial * (R - 0.03f) + Vector3.forward * z, new Vector3(chord, 0.06f, 0.35f),
-                            lower ? MatFloorGlow : MatCeilingGlow, collide: false, localRot: spin);
+                    // The solid hull; the smooth surface you walk on lies just inside it.
+                    B("Fold Hull", FoldCentre + radial * (R + 0.06f + t * 0.5f), new Vector3(chord, t, 2f * HalfZ), lower ? MatHullFloor : MatHullCeiling, localRot: spin);
                     for (float z = -HalfZ + 2f; z < HalfZ; z += 10f)
                         B("Fold Rib", FoldCentre + radial * (R + t + 0.45f) + Vector3.forward * z, new Vector3(chord, 0.9f, 0.7f),
                             MatSteel, collide: false, localRot: spin);
                 }
+                for (int half = 0; half < 2; half++)
+                {
+                    float from = half == 0 ? -90f : 0f;
+                    var deck = new PavilionSurface { Name = half == 0 ? "Fold: Floor Side" : "Fold: Ceiling Side", Material = (PavilionMat)(half == 0 ? MatHullFloor : MatHullCeiling) };
+                    for (int i = 0; i < 10; i++) Arc(deck, R, from, from + 90f, -HalfZ + i * 16f, -HalfZ + (i + 1) * 16f);
+                    Layout.Surfaces.Add(deck);
+                    var rings = new PavilionSurface { Name = "Fold: Light Rings", Material = (PavilionMat)(half == 0 ? MatFloorGlow : MatCeilingGlow), Collide = false };
+                    for (float z = -HalfZ + 8f; z < HalfZ; z += 16f) Arc(rings, R - 0.02f, from, from + 90f, z - 0.175f, z + 0.175f);
+                    Layout.Surfaces.Add(rings);
+                }
                 for (float z = -HalfZ + 20f; z < HalfZ; z += 40f)
                     Layout.Lights.Add(new PavilionLight { Position = new Vector3(HalfX + 10f, Gap * 0.5f, z), Range = 24f, Intensity = 1.5f, Color = new Color(0.75f, 0.85f, 1f) });
+            }
+
+            /// <summary>A smooth strip of the fold's inside, facing its axis, with the decks' plating carried on round it.</summary>
+            static void Arc(PavilionSurface m, float radius, float from, float to, float z0, float z1)
+            {
+                const int Steps = 36;
+                int first = m.Vertices.Count;
+                for (int i = 0; i <= Steps; i++)
+                {
+                    float degrees = from + (to - from) * i / Steps, a = degrees * Mathf.Deg2Rad;
+                    var radial = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                    for (int e = 0; e < 2; e++)
+                    {
+                        float z = e == 0 ? z0 : z1;
+                        m.Vertices.Add(FoldCentre + radial * radius + Vector3.forward * z);
+                        m.Normals.Add(-radial);
+                        m.UVs.Add(new Vector2((degrees + 90f) * Mathf.Deg2Rad * FoldRadius / (2f * HalfX), (z + HalfZ) / (2f * HalfZ)));
+                    }
+                }
+                for (int i = 0; i < Steps; i++) Quad(m, first + i * 2, first + i * 2 + 1, first + i * 2 + 2, first + i * 2 + 3);
+            }
+
+            /// <summary>A quad from two edges (a-b and c-d), wound to face the way its normals point.</summary>
+            static void Quad(PavilionSurface m, int a, int b, int c, int d)
+            {
+                bool flip = Vector3.Dot(Vector3.Cross(m.Vertices[b] - m.Vertices[a], m.Vertices[c] - m.Vertices[a]), m.Normals[a]) < 0f;
+                m.Triangles.AddRange(flip ? new[] { a, c, b, b, c, d } : new[] { a, b, c, b, d, c });
+            }
+
+            /// <summary>The force fields over the torn sides: a wall along -X, and both ends (the gap between the
+            /// decks plus the half circle inside the fold). Only for show: <see cref="VoidBounds"/> does the killing.
+            /// UVs count hexagons (<see cref="FieldCell"/>), measured on round the corners and up from half way.</summary>
+            void ForceFields()
+            {
+                const float Cover = 1f; // over the decks' and the hull's edges too
+                float x0 = -HalfX - FieldOffset, z1 = HalfZ + FieldOffset;
+                var side = new PavilionSurface { Name = "Force Field: Side", Material = (PavilionMat)MatForceField, Collide = false };
+                foreach (float z in new[] { -z1, z1 })
+                    foreach (float y in new[] { -Cover, Gap + Cover })
+                    {
+                        side.Vertices.Add(new Vector3(x0, y, z));
+                        side.Normals.Add(Vector3.right);
+                        side.UVs.Add(new Vector2(z, y - FoldCentre.y) / FieldCell);
+                    }
+                Quad(side, 0, 1, 2, 3);
+                Layout.Surfaces.Add(side);
+
+                foreach (int s in new[] { -1, 1 })
+                {
+                    var end = new PavilionSurface { Name = "Force Field: End", Material = (PavilionMat)MatForceField, Collide = false };
+                    const int Steps = 32;
+                    for (int i = -1; i <= Steps; i++)
+                    {
+                        float a = Mathf.Max(i, 0) * Mathf.PI * 0.5f / Steps, rise = (FoldRadius + Cover) * Mathf.Cos(a);
+                        float x = i < 0 ? x0 : HalfX + (FoldRadius + Cover) * Mathf.Sin(a);
+                        for (int e = -1; e <= 1; e += 2)
+                        {
+                            var v = new Vector3(x, FoldCentre.y + e * rise, s * z1);
+                            end.Vertices.Add(v);
+                            end.Normals.Add(Vector3.back * s);
+                            end.UVs.Add(new Vector2(s * (z1 + v.x - x0), v.y - FoldCentre.y) / FieldCell);
+                        }
+                        if (i >= 0) { int n = end.Vertices.Count; Quad(end, n - 4, n - 3, n - 2, n - 1); }
+                    }
+                    Layout.Surfaces.Add(end);
+                }
             }
 
             void Stars()

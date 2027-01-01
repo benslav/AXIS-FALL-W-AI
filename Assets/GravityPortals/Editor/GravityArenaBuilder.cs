@@ -390,7 +390,8 @@ public static class GravityArenaBuilder
         mat.SetColor("_BaseColor", Color.black);
         mat.EnableKeyword("_EMISSION");
         mat.SetColor("_EmissionColor", emission);
-        mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+        // Not None: URP then switches _EMISSION back off when it saves the material, and it renders black.
+        mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
         return SaveMaterial(name, mat);
     }
 
@@ -400,6 +401,14 @@ public static class GravityArenaBuilder
         var mat = new Material(shader) { name = name };
         mat.SetColor("_BaseColor", Color.white);
         return SaveMaterial(name, mat);
+    }
+
+    /// <summary>A material for one of the game's own shaders, with the shader's default settings.</summary>
+    internal static Material ShaderMaterial(string name, string shaderName)
+    {
+        var shader = Shader.Find(shaderName);
+        if (shader == null) throw new System.InvalidOperationException($"Shader {shaderName} not found.");
+        return SaveMaterial(name, new Material(shader) { name = name });
     }
 
     static Material PortalViewMaterial()

@@ -342,11 +342,14 @@ namespace GravityPortals
         Vector3 viewUpStage1, viewUpStage2;
         Quaternion viewEase = Quaternion.identity;
         bool viewEaseReset = true;
+        // Gravity has jumped rather than turned under you (see SpinGravity.FoldJump): until you're
+        // upright again, only the horizon rolls, as after a portal, so your view never swings away.
+        bool settling;
 
         void EaseViewOnCurves(float dt)
         {
             Vector3 bodyUp = bodyRotation * Vector3.up;
-            if (SpinGravity.Current == null || viewEaseReset)
+            if (SpinGravity.Current == null || viewEaseReset || settling)
             {
                 viewUpStage1 = viewUpStage2 = bodyUp;
                 viewEase = Quaternion.identity;
@@ -389,7 +392,7 @@ namespace GravityPortals
             Vector3 currentUp = bodyRotation * Vector3.up;
             Vector3 targetUp = -gravityDirection;
             float angle = Vector3.Angle(currentUp, targetUp);
-            if (angle < 0.01f) return;
+            if (angle < 0.01f) { settling = false; return; }
 
             Vector3 look = bodyRotation * Quaternion.Euler(pitch, 0f, 0f) * Vector3.forward;
 
@@ -399,7 +402,7 @@ namespace GravityPortals
             // On spin maps gravity only ever jumps through a portal, and a pass carries the body
             // round with it, so any gap here is the floor curving: always turn with it (falling back
             // to the portal behaviour mid-curve held the view still, then lurched it back).
-            if (SpinGravity.Current != null && angle < 170f)
+            if (SpinGravity.Current != null && angle < 170f && !settling)
             {
                 // Turn the body (and so the view, pitch kept) round the same axis as its up.
                 Quaternion turn = Quaternion.AngleAxis(Mathf.Min(step, angle), Vector3.Cross(currentUp, targetUp).normalized);
@@ -529,6 +532,7 @@ namespace GravityPortals
             gravityDirection = riding
                 ? SpinGravity.ApplyRiding(gravityDirection, Body.position, rideFrame)
                 : SpinGravity.Apply(gravityDirection, Body.position);
+            if (SpinGravity.FoldJump(gravityBefore, gravityDirection)) settling = true;
             FollowCurve(gravityBefore, gravityDirection);
             Vector3 gravityUp = -gravityDirection;
             UpdateGround(bodyRotation * Vector3.up, gravityUp);
@@ -1095,6 +1099,7 @@ namespace GravityPortals
         protected override void OnTeleported(Portal from, Portal to, Quaternion newRotation)
         {
             viewEaseReset = true; // through a portal the view is carried exactly; no curve easing across it
+            settling = SpinGravity.IsFold; // doors there behave as on any fixed-gravity map
             // The view is carried through exactly (what you saw through the portal is what you
             // see now), then AlignToGravity eases the camera back upright. Seamless: no flash.
             // The rope can't follow you through a door, but a wrap wall is just the space
@@ -1151,6 +1156,7 @@ namespace GravityPortals
             bodyRotation = rotation;
             gravityDirection = gravity.sqrMagnitude > 0f ? gravity.normalized : Vector3.down;
             pitch = newPitch;
+            settling = false;
             viewEaseReset = true; // placed somewhere new: no view easing from where you were
             grounded = false;
             wasGrounded = false; // and not standing on whatever you stood on before (no cube ride from it)
