@@ -213,7 +213,7 @@ Each map is built round one spatial idea. A good map should make that idea clear
 | Shifting Pavilion | The same, rebuilt every match | Fixed | Endless fall, small damage | Built |
 | Hollow Fortress | Six full arenas facing inward | Fixed | No void | Built |
 | Skybridge | A folded station and sideways bridges | Fixed | Void | Built |
-| Möbius Spin | Two rings with opposite gravity | Spin | Void | Built |
+| Möbius Spin | Two rings with opposite gravity | Spin | Space, but only far out | Built |
 | Möbius Gyroscope | Three rings, both faces, one circuit | Ring | Space, but only 200 m out | Built, untested |
 | The Tesseract | Rooms joined like a 4D cube | Walk anywhere | No void | Built |
 | The Turning Cube | A puzzle cube that turns under you | Walk anywhere | Only if flung far away | Built |
@@ -248,6 +248,9 @@ and ceiling are laid out differently on purpose.
 Two concentric rings. Gravity points outward on the outer one and inward on the inner one, so each side sees the other
 upside down. A full-width gate joins them and can be entered from either direction. Four round tubes lead from the inner
 ring to a glass hub, whose long sightlines make it the natural sniper's nest.
+
+The outside of the station is part of the map: you can grapple between the rings, under them and round the hub. Space only kills
+you 200 m from the axis, or 100 m along it. A solid steel spindle runs out of both ends of the hub and can be hooked.
 
 ### Möbius Gyroscope
 
@@ -414,3 +417,4 @@ These are not decided. They are listed so they get decided on purpose.
 | 31 Dec 2026 | The Gyroscope's deadly space starts at 200 m, not 80 m | Room to grapple further out without worrying about dying |
 | 31 Dec 2026 | The Gyroscope's core is solid instead of deadly | Requested |
 | 31 Dec 2026 | Pavilion fall damage raised from 2 to 5 a loop, and the grapple no longer resets the count | At 2 you died far too slowly, and a quick hook could reset it over and over |
+| 31 Dec 2026 | Möbius Spin: no death zone inside the inner ring, and deadly space pushed far out | Death zones felt too restrictive with the grapple |

@@ -12,7 +12,10 @@ namespace GravityPortals
     /// The two face each other across the gap, each side seeing the other upside down. One door
     /// pair, the twist, joins the top of the outer walkway to the bottom of the inner corridor:
     /// walk through and you come out with the other side's gravity. Rings are many flat segments,
-    /// so they walk like smooth curves. Falling off a ring is a fall into the void.
+    /// so they walk like smooth curves. Fall or grapple off a ring and the whole outside of the
+    /// station is yours; space only kills you a long way out.
+    /// - A solid spindle runs out of both ends of the hub along the axis, because gravity flips for
+    ///   anyone crossing it.
     /// - Four round spoke tubes run from holes in the inner ring in to the hub; walk their walls.
     /// - The glass hub in the middle (stand on the inside, look down at both rings): by the tubes
     ///   from the inner ring, by a door from the outer ring.
@@ -28,7 +31,12 @@ namespace GravityPortals
         public const float HalfWidth = 8f * S;      // both rings are 24 m wide along the axis
         public const int Segments = 96;
         public const float OuterDoorAngle = 90f, InnerDoorAngle = 270f;
-        public const float InnerVoidRadius = 18f * S, OuterVoidRadius = 46f * S;
+        public const float OuterVoidRadius = 200f, VoidHalfLength = 100f;
+        /// <summary>The solid spindle along the axis, from the hub out past where space kills you.</summary>
+        public const float SpindleRadius = 5f;
+        const float StarsFrom = 160f * S, StarsDepth = 60f * S;
+        /// <summary>Far enough to see every star from anywhere you can be.</summary>
+        public const float ViewDistance = OuterVoidRadius + 30f + StarsFrom + StarsDepth;
         public const float HubRadius = 12f * S;      // the glass hub's inside surface (you stand on the inside)
         public const float TubeRadius = 2f * S;      // spoke tubes (inner ring to hub): inside of the wall (6 m across)
         public const float LipRadius = 2.5f * S;     // the rounded edge at each end of a tube: wide, so the turn onto the wall is gentle
@@ -44,7 +52,7 @@ namespace GravityPortals
         /// hidden slab this thick (so the portals on its two faces never overlap a body stepping out).</summary>
         public const float GateHeight = 4.5f, GateThickness = 0.3f;
 
-        public static readonly Bounds VoidBounds = new Bounds(Vector3.zero, new Vector3(110f, 110f, 60f) * S);
+        public static readonly Bounds VoidBounds = new Bounds(Vector3.zero, new Vector3(2f * OuterVoidRadius + 10f, 2f * OuterVoidRadius + 10f, 2f * VoidHalfLength));
 
         const int MatOuterHull = SkybridgeLayout.MatHullFloor, MatInnerHull = SkybridgeLayout.MatHullCeiling,
             MatSteel = SkybridgeLayout.MatSteel, MatHazard = SkybridgeLayout.MatHazard, MatDark = SkybridgeLayout.MatDarkSteel,
@@ -64,7 +72,7 @@ namespace GravityPortals
         public static SpinField Field() => new SpinField
         {
             innerRingRadius = InnerRadius, outerRingRadius = OuterRadius,
-            innerVoidRadius = InnerVoidRadius, outerVoidRadius = OuterVoidRadius,
+            outerVoidRadius = OuterVoidRadius,
             hubRadius = HubRadius, spokeAngles = (float[])SpokeAngles.Clone(),
             tubeRadius = TubeRadius, lipRadius = LipRadius,
         };
@@ -110,6 +118,7 @@ namespace GravityPortals
                 HubDoors();
                 Spokes();
                 Hub();
+                Spindle();
                 Cover();
                 Spawns();
                 Structure();
@@ -143,7 +152,7 @@ namespace GravityPortals
                             B("Edge Glow", new Vector3(s * (HalfWidth - 0.6f), 0.01f, 0), new Vector3(0.15f, 0.02f, chord), glow, collide: false);
                         }
                         if (mouth) continue; // no ribs or seams across a tube's hole
-                        if (k % 4 == 0) B("Hull Rib", new Vector3(0, -1.4f, 0), new Vector3(2f * HalfWidth + 1f, 0.9f, 0.6f), MatSteel, collide: false);
+                        if (k % 4 == 0) B("Hull Rib", new Vector3(0, -1.4f, 0), new Vector3(2f * HalfWidth + 1f, 0.9f, 0.6f), MatSteel);
                         if (k % 2 == 0) B("Hull Seam", new Vector3(0, 0.01f, chord * 0.5f), new Vector3(2f * HalfWidth - 1.6f, 0.02f, 0.08f), glow, collide: false);
                     }
                     if (k % 5 == 0)
@@ -405,6 +414,58 @@ namespace GravityPortals
                     }
                 Layout.Surfaces.Add(steel);
                 Layout.Surfaces.Add(glass);
+                TubeOutside(columns, LipRows, LipRows + WallRows);
+            }
+
+            /// <summary>What the tube looks like from outside (the walking surface only shows from inside): the
+            /// same shape a little thicker, flaring into the ring's underside and the hub's collar, with
+            /// openings for the windows and steel edges round them. Only for show: the hidden strips are what you hit.</summary>
+            void TubeOutside(List<List<(Vector3 p, Vector3 n, bool wall)>> columns, int windowFrom, int windowTo)
+            {
+                const float Thick = 0.45f; // both ends finish just inside the ring's slab and the collar
+                int around = columns.Count - 1, rows = columns[0].Count, strip = around / 24;
+                bool Window(int j) => (j / strip) % 3 == 0;
+                var skin = new PavilionSurface { Name = $"{frameName}: Tube Outside", Material = (PavilionMat)MatSteel, Collide = false };
+                for (int j = 0; j <= around; j++)
+                    for (int r = 0; r < rows; r++)
+                    {
+                        var (p, n, _) = columns[j][r];
+                        skin.Vertices.Add(p - n * Thick);
+                        skin.Normals.Add(-n);
+                        skin.UVs.Add(new Vector2(j / 8f, r / 4f));
+                    }
+                for (int j = 0; j < around; j++)
+                    for (int r = 0; r < rows - 1; r++)
+                    {
+                        if (Window(j) && r >= windowFrom && r < windowTo) continue;
+                        int a = j * rows + r, b = (j + 1) * rows + r;
+                        Quad(skin, a, b, a + 1, b + 1);
+                    }
+
+                // The thickness of the wall round each window, facing into the opening.
+                void Edge(int j0, int r0, int j1, int r1, Vector3 facing)
+                {
+                    int first = skin.Vertices.Count;
+                    foreach (var (p, n, _) in new[] { columns[j0][r0], columns[j1][r1] })
+                        for (int k = 0; k < 2; k++)
+                        {
+                            skin.Vertices.Add(p - n * (k * Thick));
+                            skin.Normals.Add(facing);
+                            skin.UVs.Add(new Vector2(k, 0f));
+                        }
+                    Quad(skin, first, first + 2, first + 1, first + 3);
+                }
+                for (int j = 0; j < around; j++)
+                {
+                    if (!Window(j)) continue;
+                    Vector3 round = (columns[j + 1][windowFrom].p - columns[j][windowFrom].p).normalized;
+                    Vector3 inward = (columns[j][windowTo].p - columns[j][windowFrom].p).normalized;
+                    Edge(j, windowFrom, j + 1, windowFrom, inward);
+                    Edge(j, windowTo, j + 1, windowTo, -inward);
+                    if (j % strip == 0) Edge(j, windowFrom, j, windowTo, round);
+                    if (j % strip == strip - 1) Edge(j + 1, windowFrom, j + 1, windowTo, -round);
+                }
+                Layout.Surfaces.Add(skin);
             }
 
             /// <summary>Two triangles, wound so they face the walking side (the vertex normals).</summary>
@@ -483,6 +544,74 @@ namespace GravityPortals
                 Layout.Lights.Add(new PavilionLight { Position = Vector3.zero, Range = 16f * S, Intensity = 1.6f, Color = new Color(0.85f, 0.95f, 1f) });
             }
 
+            /// <summary>The spindle: a round steel shaft out of each pole of the hub, with a glowing band every
+            /// 16 m. What you hit is hidden crossed boxes, solid right through.</summary>
+            void Spindle()
+            {
+                frameName = "Spindle";
+                const int Sides = 24;
+                const float R = SpindleRadius, end = VoidHalfLength + 2f;
+                float glass = HubRadius + 0.5f, start = Mathf.Sqrt(glass * glass - R * R); // where the shaft meets the hub's outside
+                foreach (int s in new[] { -1, 1 })
+                {
+                    Vector3 z = Vector3.forward * s;
+                    var shaft = new PavilionSurface { Name = "Spindle: Shaft", Material = (PavilionMat)MatSteel, Collide = false };
+                    Tube(shaft, z, R, start, end);
+                    // Closed just outside the pole, or you'd look up inside it from the hub.
+                    int centre = shaft.Vertices.Count;
+                    for (int i = -1; i <= 2 * Sides; i++)
+                    {
+                        float a = i * Mathf.PI / Sides;
+                        shaft.Vertices.Add(z * (glass + 0.1f) + (i < 0 ? Vector3.zero : new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * R));
+                        shaft.Normals.Add(-z);
+                        shaft.UVs.Add(Vector2.zero);
+                    }
+                    for (int i = 0; i < 2 * Sides; i++) Facing(shaft, centre, centre + 1 + i, centre + 2 + i);
+                    Layout.Surfaces.Add(shaft);
+
+                    var bands = new PavilionSurface { Name = "Spindle: Band", Material = (PavilionMat)(s > 0 ? MatOuterGlow : MatInnerGlow), Collide = false };
+                    for (float at = 28f; at < end; at += 16f) Tube(bands, z, R + 0.03f, at, at + 0.5f);
+                    Layout.Surfaces.Add(bands);
+
+                    float z0 = HubRadius + 0.05f; // clear of the inside of the glass
+                    for (int i = 0; i < Sides / 2; i++)
+                        B("Shaft", z * ((z0 + end) * 0.5f), new Vector3(2f * R * Mathf.Tan(Mathf.PI / Sides), 2f * R, end - z0), MatSteel,
+                            worldRot: PavilionLayout.Basis(Vector3.forward, Out(i * 360f / Sides)), world: true, visible: false);
+                }
+            }
+
+            /// <summary>The outside of a round shaft along <paramref name="z"/>, from one distance to another.</summary>
+            static void Tube(PavilionSurface m, Vector3 z, float radius, float from, float to)
+            {
+                const int Around = 48;
+                int first = m.Vertices.Count;
+                for (int i = 0; i <= Around; i++)
+                {
+                    float a = i * 2f * Mathf.PI / Around;
+                    var n = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                    for (int e = 0; e < 2; e++)
+                    {
+                        m.Vertices.Add(n * radius + z * (e == 0 ? from : to));
+                        m.Normals.Add(n);
+                        m.UVs.Add(new Vector2(i / 4f, (e == 0 ? from : to) / 4f));
+                    }
+                }
+                for (int i = 0; i < Around; i++)
+                {
+                    int a = first + 2 * i;
+                    Facing(m, a, a + 1, a + 2);
+                    Facing(m, a + 2, a + 1, a + 3);
+                }
+            }
+
+            /// <summary>One triangle, wound to face the way its normals point.</summary>
+            static void Facing(PavilionSurface m, int a, int b, int c)
+            {
+                Vector3 n = Vector3.Cross(m.Vertices[b] - m.Vertices[a], m.Vertices[c] - m.Vertices[a]);
+                bool right = Vector3.Dot(n, m.Normals[a]) >= 0f;
+                m.Triangles.Add(a); m.Triangles.Add(right ? b : c); m.Triangles.Add(right ? c : b);
+            }
+
             // ---------------------------------------------------------------- cover and spawns
 
             void Cover()
@@ -539,7 +668,7 @@ namespace GravityPortals
             // ---------------------------------------------------------------- structure and space
 
             /// <summary>Struts tying the rings together (beside the walkways, not across them) and a
-            /// glowing core at the hub. Scenery: nobody walks here.</summary>
+            /// glowing core at the hub. Solid: players fly and grapple through here.</summary>
             void Structure()
             {
                 frameName = "Station";
@@ -555,7 +684,7 @@ namespace GravityPortals
                         B("Strut", o * ((r0 + r1) * 0.5f) + Vector3.forward * z, new Vector3(0.8f, 0.8f, r1 - r0), MatSteel, worldRot: r, world: true);
                         // Out from the glass hub's side (it is about 7 m from the axis at this height).
                         const float h0 = 10f; // (the hub's glass is about 9.7 m from the axis at the struts' height)
-                        B("Hub Spoke", o * ((h0 + r0) * 0.5f) + Vector3.forward * z, new Vector3(0.6f, 0.6f, r0 - h0), MatSteel, collide: false, worldRot: r, world: true);
+                        B("Hub Spoke", o * ((h0 + r0) * 0.5f) + Vector3.forward * z, new Vector3(0.6f, 0.6f, r0 - h0), MatSteel, worldRot: r, world: true);
                     }
                 }
             }
@@ -570,7 +699,7 @@ namespace GravityPortals
                     var d = new Vector3((float)random.NextDouble() * 2f - 1f, (float)random.NextDouble() * 2f - 1f, (float)random.NextDouble() * 2f - 1f);
                     float m = d.magnitude;
                     if (m < 0.2f || m > 1f) continue;
-                    float r = (160f + (float)random.NextDouble() * 60f) * S, size = 0.3f + (float)random.NextDouble() * 0.7f;
+                    float r = StarsFrom + (float)random.NextDouble() * StarsDepth, size = 0.3f + (float)random.NextDouble() * 0.7f;
                     B("Star", d / m * r, Vector3.one * size, MatLight, collide: false, world: true);
                     made++;
                 }

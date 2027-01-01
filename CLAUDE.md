@@ -88,7 +88,9 @@ Each has an `EditorPrefs` version key; bumping its `Version` const makes it rebu
   physics step and after a portal pass (players, props); the server checks it along the move
   (`SpinGravity.MatchesAlong`, 6 degrees). On spin maps the view turns with the floor on gradual curves and eases
   through two smoothing stages (`GravityPlayerController.EaseViewOnCurves`, view and aim only, not the body).
-  Maps without the component are unaffected. Hub glass colliders carry
+  Maps without the component are unaffected. The space round the station is playable: it kills only past 200 m from the axis
+  or 100 m along it. A solid spindle (`MobiusSpinLayout.Spindle`) fills the axis outside the hub; keep it solid, because
+  gravity flips for anyone crossing the axis. Hub glass colliders carry
   `ShootThrough`: hitscan shots and portal sight checks pass, players and bolts don't
 - `MobiusGyroscopeBuilder` ("Möbius Gyroscope": three concentric 14 m wide rings on perpendicular axes (outer Z, middle X,
   inner Y; radii 52/37/22), like a gyroscope's gimbals; layout data in `MobiusGyroscopeLayout`). Both faces of each ring are
