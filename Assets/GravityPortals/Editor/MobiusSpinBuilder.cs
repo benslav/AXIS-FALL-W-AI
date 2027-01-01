@@ -12,7 +12,7 @@ public static class MobiusSpinBuilder
 {
     const string ScenePath = "Assets/GravityPortals/Scenes/MobiusSpin.unity";
     const string VersionKey = "ClaudeTest.MobiusSpin.Version";
-    const int Version = 7; // 2: spokes and the glass hub; 3: tubes from the inner ring to the hub; 4: smooth tubes; 5: wide exact lips, hub door at the pole; 6: whole station 1.5x; 7: full-width two-sided twist gates
+    const int Version = 9; // 2: spokes and the glass hub; 3: tubes from the inner ring to the hub; 4: smooth tubes; 5: wide exact lips, hub door at the pole; 6: whole station 1.5x; 7: full-width two-sided twist gates; 8: space pushed out, solid spindle on the axis; 9: the tubes' outside
     const string MeshPath = "Assets/GravityPortals/Meshes/MobiusSpinGeometry.asset";
 
     static MobiusSpinBuilder()
@@ -26,6 +26,7 @@ public static class MobiusSpinBuilder
     public static void Build()
     {
         GravityArenaBuilder.CameraBackground = new Color(0.01f, 0.012f, 0.025f);
+        GravityArenaBuilder.CameraFarClip = MobiusSpinLayout.ViewDistance;
         // Overview from off the side of the rings, looking at the hub.
         GravityArenaBuilder.BuildScene(ScenePath, Layout, new Vector3(-45f, 25f, -70f), Vector3.zero);
     }

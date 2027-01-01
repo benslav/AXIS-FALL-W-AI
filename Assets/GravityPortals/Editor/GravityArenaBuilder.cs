@@ -77,6 +77,9 @@ public static class GravityArenaBuilder
     /// <summary>Set by a layout to override the camera's background (e.g. to match fog).</summary>
     internal static Color? CameraBackground;
 
+    /// <summary>Set by a layout that needs to see further than the usual 300 m.</summary>
+    internal static float? CameraFarClip;
+
     internal static Transform GeometryRoot => geometryRoot;
     internal static Transform LightRoot => lightRoot;
     internal static Material PortalMaterial => portalMat;
@@ -244,7 +247,8 @@ public static class GravityArenaBuilder
         camGo.transform.LookAt(target);
         var cam = camGo.AddComponent<Camera>();
         cam.nearClipPlane = 0.05f;
-        cam.farClipPlane = 300f;
+        cam.farClipPlane = CameraFarClip ?? 300f;
+        CameraFarClip = null;
         cam.fieldOfView = 80f;
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = CameraBackground ?? new Color(0.02f, 0.025f, 0.04f);
@@ -386,7 +390,8 @@ public static class GravityArenaBuilder
         mat.SetColor("_BaseColor", Color.black);
         mat.EnableKeyword("_EMISSION");
         mat.SetColor("_EmissionColor", emission);
-        mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+        // Not None: URP then switches _EMISSION back off when it saves the material, and it renders black.
+        mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
         return SaveMaterial(name, mat);
     }
 
@@ -396,6 +401,14 @@ public static class GravityArenaBuilder
         var mat = new Material(shader) { name = name };
         mat.SetColor("_BaseColor", Color.white);
         return SaveMaterial(name, mat);
+    }
+
+    /// <summary>A material for one of the game's own shaders, with the shader's default settings.</summary>
+    internal static Material ShaderMaterial(string name, string shaderName)
+    {
+        var shader = Shader.Find(shaderName);
+        if (shader == null) throw new System.InvalidOperationException($"Shader {shaderName} not found.");
+        return SaveMaterial(name, new Material(shader) { name = name });
     }
 
     static Material PortalViewMaterial()

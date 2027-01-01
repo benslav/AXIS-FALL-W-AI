@@ -5,15 +5,15 @@ using UnityEngine.Rendering;
 
 /// <summary>
 /// "Skybridge": builds the scene from <see cref="SkybridgeLayout"/> (a floor and a ceiling
-/// arena 40 m apart, joined by four vertical bridges of equal length and direct door pairs),
-/// with materials, lighting, and the void bounds (fall off and you die).
+/// arena 40 m apart, joined by a walkable fold, vertical bridges of equal length and direct door
+/// pairs), with materials, lighting, the fold's gravity and the deadly force fields on the open sides.
 /// </summary>
 [InitializeOnLoad]
 public static class SkybridgeBuilder
 {
     const string ScenePath = "Assets/GravityPortals/Scenes/Skybridge.unity";
     const string VersionKey = "ClaudeTest.Skybridge.Version";
-    const int Version = 3; // 2 = space station; 3 = longer, more bridges at random, floor and ceiling laid out separately
+    const int Version = 5; // 2 = space station; 3 = longer, more bridges at random, floor and ceiling laid out separately; 4 = walkable fold, force fields on the open sides; 5 = the fields' hexagons carry on round corners
     const string MeshPath = "Assets/GravityPortals/Meshes/SkybridgeGeometry.asset";
 
     static readonly Color Void = new Color(0.01f, 0.012f, 0.025f);
@@ -29,13 +29,15 @@ public static class SkybridgeBuilder
     public static void Build()
     {
         GravityArenaBuilder.CameraBackground = Void;
-        // Overview from the side of the gap, seeing both planes and the bridges.
-        GravityArenaBuilder.BuildScene(ScenePath, Layout, new Vector3(-20f, 20f, -95f), new Vector3(0f, 20f, 0f));
+        // Overview from just inside one end (the force field covers it), seeing both planes, the bridges and the fold.
+        GravityArenaBuilder.BuildScene(ScenePath, Layout, new Vector3(-4f, 21f, -78f), new Vector3(8f, 19f, 0f));
     }
 
     static void Layout()
     {
         var materials = Materials();
+        System.Array.Resize(ref materials, SkybridgeLayout.MatForceField + 1);
+        materials[SkybridgeLayout.MatForceField] = GravityArenaBuilder.ShaderMaterial("Station Force Field", "GravityPortals/ForceField");
         Atmosphere();
 
         var layout = SkybridgeLayout.Generate();
@@ -49,7 +51,12 @@ public static class SkybridgeBuilder
         for (int i = 1; i < result.Meshes.Count; i++) AssetDatabase.AddObjectToAsset(result.Meshes[i], MeshPath);
         AssetDatabase.SaveAssets();
 
-        // Leaving this box (off a bridge or a plane's edge) is falling into the void.
+        // Down follows the fold for anyone walking or landing on it; fixed everywhere else.
+        var gravity = new GameObject("Fold Gravity").AddComponent<SpinGravity>();
+        gravity.axisPoint = SkybridgeLayout.FoldCentre;
+        gravity.fold = SkybridgeLayout.Gravity();
+
+        // Leaving this box is touching a force field.
         new GameObject("Void Bounds").AddComponent<ArenaBounds>().bounds = SkybridgeLayout.VoidBounds;
 
         Debug.Log($"[Skybridge] {layout.Boxes.Count} parts, {layout.Portals.Count} door portals, {layout.Spawns.Count} spawns.");
@@ -66,9 +73,9 @@ public static class SkybridgeBuilder
         m[SkybridgeLayout.MatSteel] = GravityArenaBuilder.LitMaterial("Station Steel", new Color(0.55f, 0.57f, 0.6f), null, Vector2.one);
         m[SkybridgeLayout.MatHazard] = GravityArenaBuilder.LitMaterial("Station Hazard", new Color(0.95f, 0.72f, 0.1f), null, Vector2.one);
         m[SkybridgeLayout.MatDarkSteel] = GravityArenaBuilder.LitMaterial("Station Dark Steel", new Color(0.2f, 0.21f, 0.24f), grid, new Vector2(2, 2));
-        m[SkybridgeLayout.MatLight] = GravityArenaBuilder.EmissiveMaterial("Station Light", new Color(0.9f, 0.95f, 1f) * 3f);
-        m[SkybridgeLayout.MatFloorGlow] = GravityArenaBuilder.EmissiveMaterial("Station Floor Glow", new Color(1f, 0.55f, 0.2f) * 2.5f);
-        m[SkybridgeLayout.MatCeilingGlow] = GravityArenaBuilder.EmissiveMaterial("Station Ceiling Glow", new Color(0.3f, 0.75f, 1f) * 2.5f);
+        m[SkybridgeLayout.MatLight] = GravityArenaBuilder.EmissiveMaterial("Station Light", new Color(0.9f, 0.95f, 1f) * 1.5f);
+        m[SkybridgeLayout.MatFloorGlow] = GravityArenaBuilder.EmissiveMaterial("Station Floor Glow", new Color(1f, 0.55f, 0.2f) * 1.2f);
+        m[SkybridgeLayout.MatCeilingGlow] = GravityArenaBuilder.EmissiveMaterial("Station Ceiling Glow", new Color(0.3f, 0.75f, 1f) * 1.2f);
         m[SkybridgeLayout.MatGrate] = GravityArenaBuilder.LitMaterial("Station Grate", new Color(0.36f, 0.38f, 0.4f), grid, new Vector2(3, 24));
         return m;
     }

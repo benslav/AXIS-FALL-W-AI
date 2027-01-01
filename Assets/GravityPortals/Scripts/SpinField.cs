@@ -21,7 +21,6 @@ namespace GravityPortals
     {
         public float innerRingRadius = 24f;  // inner ring's walking surface (you stand on its outside)
         public float outerRingRadius = 40f;  // outer ring's walking surface (you stand on its inside)
-        public float innerVoidRadius = 18f;
         public float outerVoidRadius = 46f;
         public float hubRadius;              // 0 = no hub (and no spokes)
         public float[] spokeAngles = new float[0];
@@ -87,6 +86,8 @@ namespace GravityPortals
             if (hubRadius > 0f && spokeAngles != null)
             {
                 float mouth = MouthRadius, sH = HubLipCentre, reach = lipRadius + 2f;
+                // Closer to a lip's core than its surface is the hollow behind it, outside the tube: ordinary gravity there.
+                float behind = lipRadius - 0.5f;
                 foreach (float a in spokeAngles)
                 {
                     Vector3 e = Out(a), along = Along(a);
@@ -116,7 +117,7 @@ namespace GravityPortals
                         // tube wall and the line from the centre through its core.
                         if (rho > mouth) continue;
                         Vector3 c = e * sH + side * mouth, v = c - p;
-                        if (rho * sH <= mouth * s && v.magnitude <= reach) return v.normalized;
+                        if (rho * sH <= mouth * s && v.magnitude <= reach && v.magnitude >= behind) return v.normalized;
                         continue;
                     }
 
@@ -125,7 +126,7 @@ namespace GravityPortals
                     float psi = NearestOnRingCore(e, along, p, psi0);
                     Vector3 core = RingLipCore(e, along, psi), d = p - core;
                     float dist = d.magnitude;
-                    if (dist > reach || dist < 1e-4f) continue;
+                    if (dist > reach || dist < behind) continue;
                     Vector3 u = d / dist, d0 = Flat(core), d1 = -Round(along, psi);
                     float arc = Vector3.Angle(d0, d1) + 0.5f;
                     if (Vector3.Angle(u, d0) <= arc && Vector3.Angle(u, d1) <= arc) return -u;
@@ -141,22 +142,8 @@ namespace GravityPortals
             return Vector3.Dot(g, outward) >= 0f ? outward : -outward;
         }
 
-        /// <summary>Fallen off a ring: too close to the axis (but not in the hub or a spoke) or too far from it.</summary>
-        public bool OutOfBounds(Vector3 p)
-        {
-            if (hubRadius > 0f)
-            {
-                if (p.sqrMagnitude < Sq(hubRadius + 1f)) return false;
-                if (spokeAngles != null)
-                    foreach (float a in spokeAngles)
-                    {
-                        Vector3 e = Out(a);
-                        float s = Vector3.Dot(p, e);
-                        if (s > hubRadius - 1f && s < innerRingRadius + 1f && (p - e * s).magnitude < MouthRadius + 1f) return false;
-                    }
-            }
-            float r = Radius(p);
-            return r < innerVoidRadius || r > outerVoidRadius;
-        }
+        /// <summary>Lost in space, a long way past the outer ring. (The map's box limits how far along the
+        /// axis.) The axis itself must be solid wherever players can go: gravity flips across it.</summary>
+        public bool OutOfBounds(Vector3 p) => Radius(p) > outerVoidRadius;
     }
 }

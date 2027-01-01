@@ -86,6 +86,11 @@ namespace GravityPortals
     {
         public const float CellSize = 64f;
 
+        /// <summary>The wrap walls bring everyone back into the cell, so nobody should ever be outside it.
+        /// Leaving this box (the cell plus some slack for a fast pass) means you broke out, and kills you.</summary>
+        public const float OutOfBoundsMargin = 8f;
+        public static readonly Bounds OutOfBounds = new Bounds(Vector3.one * (CellSize * 0.5f), Vector3.one * (CellSize + 2f * OutOfBoundsMargin));
+
         public int Seed;
         public readonly List<PavilionBox> Boxes = new List<PavilionBox>();
         public readonly List<PavilionPortal> Portals = new List<PavilionPortal>();

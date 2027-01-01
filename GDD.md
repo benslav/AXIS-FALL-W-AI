@@ -10,7 +10,7 @@
 | **Engine** | Unity 6 (URP), Netcode for GameObjects, Unity Relay |
 | **Distribution** | itch.io, updated through the itch app |
 | **Status** | Playable prototype, version 0.1.x |
-| **Last updated** | 31 December 2026 |
+| **Last updated** | 1 January 2027 |
 
 This document says what the game is and why. [CLAUDE.md](CLAUDE.md) says how it is built. Numbers here were
 read from the code on the date above; where the two disagree, the code is right and this document needs updating.
@@ -95,7 +95,7 @@ The original brief had gravity follow the exit portal's own surface; that versio
 
 | Kind | How it works | Maps |
 |---|---|---|
-| **Fixed** | Changes only through a portal | Atriums, Pavilions, Hollow Fortress, Skybridge, Portal Test Lab |
+| **Fixed** | Changes only through a portal | Atriums, Pavilions, Hollow Fortress, Portal Test Lab, Skybridge (except on its fold) |
 | **Spin and ring** | Points out from or in toward a centre and turns as you walk round. Only a portal flips it | Möbius Spin, Möbius Gyroscope |
 | **Walk anywhere** | Follows rounded edges, so you can walk from floor to wall to ceiling | The Tesseract, The Turning Cube |
 
@@ -133,7 +133,7 @@ Hold to hook any solid surface you can aim at, with no practical range limit. Le
   48 m/s², more than twice gravity, up to 26 m/s.
 - You can pump a swing. Top speed while hooked is 38 m/s.
 - A crosshair indicator shows what can be hooked.
-- On the Pavilions you can hook the repeating scenery and swing forever.
+- On the Pavilions you can hook the repeating scenery and keep swinging, but looping downward still counts as falling.
 
 ---
 
@@ -171,9 +171,10 @@ Aiming slows you to 75% of run speed. Moving or being in the air widens spread, 
 | Cause | Credit |
 |---|---|
 | Shot or blast | The attacker |
+| Touching a force field (Skybridge) | Same as a void fall |
 | Falling into the void | Whoever hit you in the last 6 seconds; otherwise it counts as a suicide |
-| Lost in space, 5 s clear of every ring (Möbius Gyroscope only) | Same as a void fall |
-| Falling endlessly round a Pavilion, 3 times in 10 s | Same as a void fall |
+| Falling endlessly round a Pavilion: after 3 falls in 10 s, each further one costs 5 health, grappling or not | Same as a void fall, if it takes the last of your health |
+| Breaking out of a Pavilion's repeating space (should not happen) | Same as a void fall |
 | Your own explosive, or the respawn key | Suicide |
 | Crushed by a turning layer (The Turning Cube) | No points lost |
 
@@ -218,12 +219,12 @@ Each map is built round one spatial idea. A good map should make that idea clear
 |---|---|---|---|---|
 | Tri-Gravity Atrium | Three gravities share one hall | Fixed | No void | Built |
 | Tri-Gravity Atrium Large | Six gravities, one per face | Fixed | No void | Built |
-| Endless Pavilion | A space that repeats forever | Fixed | Endless fall | Built |
-| Shifting Pavilion | The same, rebuilt every match | Fixed | Endless fall | Built |
+| Endless Pavilion | A space that repeats forever | Fixed | Endless fall, small damage | Built |
+| Shifting Pavilion | The same, rebuilt every match | Fixed | Endless fall, small damage | Built |
 | Hollow Fortress | Six full arenas facing inward | Fixed | No void | Built |
-| Skybridge | A folded station and sideways bridges | Fixed | Void | Built |
-| Möbius Spin | Two rings with opposite gravity | Spin | Void | Built |
-| Möbius Gyroscope | Three rings, both faces, one circuit | Ring | Core or space | Built, untested |
+| Skybridge | A folded station and sideways bridges | Fixed; follows the fold | Visible force fields | Built |
+| Möbius Spin | Two rings with opposite gravity | Spin | Space, but only far out | Built |
+| Möbius Gyroscope | Three rings, both faces, one circuit | Ring | Space, but only 200 m out | Built, untested |
 | The Tesseract | Rooms joined like a 4D cube | Walk anywhere | No void | Built |
 | The Turning Cube | A puzzle cube that turns under you | Walk anywhere | Only if flung far away | Built |
 | Portal Test Lab | 24 rooms, one per portal case | Fixed | | Built, for testing |
@@ -252,17 +253,30 @@ A space station whose deck folded back over itself, leaving floor and ceiling 40
 join them. On a bridge, down is sideways into its deck, and airlock doors at both ends get you on and off. The floor
 and ceiling are laid out differently on purpose.
 
+The fold is a way across on foot: walk onto it from the floor and it carries you round to the ceiling, or back, with your
+gravity turning as you go. It is a floor only to players whose gravity already pulls them into it, including anyone who falls
+onto it from a bridge. Grapple away from its middle half and it stays your floor, so
+you fall back onto it. To everyone else, such as players whose gravity points out to space, it is just a roof or a wall. The
+three open sides are capped with glowing red force fields that kill on touch. There is no other death zone you can reach.
+
 ### Möbius Spin
 
 Two concentric rings. Gravity points outward on the outer one and inward on the inner one, so each side sees the other
 upside down. A full-width gate joins them and can be entered from either direction. Four round tubes lead from the inner
 ring to a glass hub, whose long sightlines make it the natural sniper's nest.
 
+The outside of the station is part of the map: you can grapple between the rings, under them and round the hub. Space only kills
+you 200 m from the axis, or 100 m along it. A solid steel spindle runs out of both ends of the hub and can be hooked.
+
 ### Möbius Gyroscope
 
 Three rings on perpendicular axes, nested like a gyroscope's gimbals. Both faces of every ring are walkable. Twelve
 gates join them into one loop: keep walking the same way and you visit all six faces and return to where you
 started, about 1,390 m in all. Glass lanes in the floors show players on the other side beneath your feet. The rings do not move.
+
+The space round the rings is part of the map. There is no air drag, so a fast jump or a grapple can put you in orbit for as long
+as you like, and space only kills you 200 m from the centre. The glowing core is sealed in a solid glass ball: you hit it and can
+hook it, and hitscan shots pass through as they do through the floor glass.
 
 ### The Tesseract
 
@@ -425,3 +439,12 @@ These are not decided. They are listed so they get decided on purpose.
 | 31 Dec 2026 | Settings can be opened during a match | Requested |
 | 31 Dec 2026 | The Rocket Launcher replaced the Plasma Launcher, with rocket jumping | Requested |
 | 31 Dec 2026 | Holding the grenade button throws further | Requested |
+| 31 Dec 2026 | Endless falls on the Pavilions no longer kill outright; long ones cost 2 health a loop | Instant death was too restrictive with the grapple, and fall speed is capped so you can always break out. The damage stops players falling forever to avoid being shot |
+| 31 Dec 2026 | Orbiting the Möbius Gyroscope is allowed forever | It becomes a feature instead of a death |
+| 31 Dec 2026 | The Gyroscope's deadly space starts at 200 m, not 80 m | Room to grapple further out without worrying about dying |
+| 31 Dec 2026 | The Gyroscope's core is solid instead of deadly | Requested |
+| 31 Dec 2026 | Pavilion fall damage raised from 2 to 5 a loop, and the grapple no longer resets the count | At 2 you died far too slowly, and a quick hook could reset it over and over |
+| 31 Dec 2026 | Möbius Spin: no death zone inside the inner ring, and deadly space pushed far out | Death zones felt too restrictive with the grapple |
+| 1 Jan 2027 | Skybridge's fold can be walked to change sides; to players whose gravity doesn't pull them into it, it stays a roof | Requested |
+| 1 Jan 2027 | Skybridge's invisible death zones replaced, for now, by visible force fields on the open sides | Requested, as part of loosening the death zones |
+| 1 Jan 2027 | Grappling off the middle of Skybridge's fold keeps the fold as your floor | Snapping to the floor or ceiling there felt wrong; halfway between the two is nicer |

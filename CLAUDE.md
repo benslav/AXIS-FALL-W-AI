@@ -86,7 +86,13 @@ Each has an `EditorPrefs` version key; bumping its `Version` const makes it rebu
   `FortressLayout`, one colour palette per face, breakable shoji screens via `BreakableScreen` + `PlayerCombat`)
 - `SkybridgeBuilder` (folded space station: floor and ceiling 40 m apart joined by a hull bend on +X, ~10 scaffolding
   bridges at random spanning floor to ceiling, sideways gravity on their 26 m walkways with airlock doors at both ends;
-  floor and ceiling furnished separately at random; layout data in `SkybridgeLayout`, fixed `Seed`)
+  floor and ceiling furnished separately at random; layout data in `SkybridgeLayout`, fixed `Seed`). The bend (the "fold") is
+  walkable from floor to ceiling: `SpinGravity.fold` (`FoldField`) turns gravity only for those already pulled into it, close to
+  its surface (walking on, or landing at up to 70 degrees); to everyone else it's a roof, and gravity off the fold stays fixed
+  (leaving it in the air settles on the nearest axis, so from its middle half you keep +X, into the fold).
+  A landing that jumps gravity rolls the view like a portal (`GravityPlayerController.settling`). Visible force fields
+  (`ForceField.shader`) cap the three open sides and `VoidBounds` kills on touching them. `FallLanes` only steers bridge
+  placement: changing it rearranges the map
 - `MobiusSpinBuilder` (shown as "Möbius Spin" via `MapList.Pretty`; Skybridge station materials; built at scale
   `MobiusSpinLayout.S` (1.5: tubes 6 m across); spin-gravity
   station: two concentric rings round world Z, outer walkway gravity outward,
@@ -100,7 +106,9 @@ Each has an `EditorPrefs` version key; bumping its `Version` const makes it rebu
   physics step and after a portal pass (players, props); the server checks it along the move
   (`SpinGravity.MatchesAlong`, 6 degrees). On spin maps the view turns with the floor on gradual curves and eases
   through two smoothing stages (`GravityPlayerController.EaseViewOnCurves`, view and aim only, not the body).
-  Maps without the component are unaffected. Hub glass colliders carry
+  Maps without the component are unaffected. The space round the station is playable: it kills only past 200 m from the axis
+  or 100 m along it. A solid spindle (`MobiusSpinLayout.Spindle`) fills the axis outside the hub; keep it solid, because
+  gravity flips for anyone crossing the axis. Hub glass colliders carry
   `ShootThrough`: hitscan shots and portal sight checks pass, players and bolts don't
 - `MobiusGyroscopeBuilder` ("Möbius Gyroscope": three concentric 14 m wide rings on perpendicular axes (outer Z, middle X,
   inner Y; radii 52/37/22), like a gyroscope's gimbals; layout data in `MobiusGyroscopeLayout`). Both faces of each ring are
@@ -108,8 +116,9 @@ Each has an `EditorPrefs` version key; bumping its `Version` const makes it rebu
   laps, joined by `Circuit` into one loop: keep walking the same way and you visit all six faces and end up where you started.
   Glass lanes in the floors (`ShootThrough`) show players on the other face. Gravity is `SpinGravity.gyro` (`GyroField`:
   square to a ring's axis near its band, straight from the centre elsewhere, blended so it never jumps; the sign only flips
-  at a gate). Falls inward land on a ring further in or in the core (`CoreRadius` 13 m); 5 s clear of every ring also counts as a void fall (`PlayerCombat.LostInSpace`: there is no air drag, so a fast jump can orbit); falls
-  outward on a ring further out or in space
+  at a gate). Falls inward land on a ring further in or on the core, a solid glass ball (`CoreRadius` 8 m; keep it solid:
+  gravity flips for anyone crossing the exact centre); falls outward on a ring further out or into space, which kills only
+  past `VoidRadius` (200 m). There is no air drag, so players can orbit forever, which is a feature (the user's choice)
 - `TurningCubeBuilder` ("The Turning Cube": a hollow 3x3x3 cube of 14 m pieces, 42 m across, walkable all over
   outside (gravity into the cube, rounded edges) and inside (Tesseract-style `RoomField`); layout data in `CubeLayout`).
   Only the six outer layers turn (never the middle slices: the centres are bolted to the core's axles and only spin,

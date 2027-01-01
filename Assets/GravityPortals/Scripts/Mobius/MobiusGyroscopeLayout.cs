@@ -15,7 +15,8 @@ namespace GravityPortals
     ///   you started. Walking the other way does the same loop backward.
     /// - Pivot pillars join the rings where they meet, as in a real gimbal, down to the glowing
     ///   rotor in the middle. Fall inward off an edge and you may land on a ring further in, or
-    ///   in the rotor; fall outward and you may land on one further out, or in space.
+    ///   on the solid glass ball round the rotor; fall outward and you may land on one further out,
+    ///   or drift into space, which only kills you a long way out. You can orbit as long as you like.
     ///
     /// Uses the Skybridge station materials plus a colour per ring. Pure data, built by <see cref="PavilionBuilder"/>.
     /// </summary>
@@ -28,7 +29,15 @@ namespace GravityPortals
         public const float GateHeight = 4.5f, GateThickness = 0.3f;
         /// <summary>The lanes of floor glass, across the band (either side of the middle).</summary>
         public const float GlassFrom = 3.4f, GlassTo = 5.6f;
-        public const float CoreRadius = 13f, VoidRadius = 80f;
+        /// <summary>The solid ball in the middle. It has to stay solid: gravity would flip for anyone
+        /// passing through the exact centre.</summary>
+        public const float CoreRadius = 8f;
+        /// <summary>Dying in space: far enough out to swing round the whole station, short of the stars.</summary>
+        public const float VoidRadius = 200f;
+        const float StarsFrom = 240f, StarsDepth = 90f;
+        /// <summary>Every star stays in view from anywhere you can be.</summary>
+        public const float ViewDistance = VoidRadius + StarsFrom + StarsDepth + 10f;
+        public const string CoreName = "Rotor: Core Glass";
 
         // Every ring is laid out the same way: gates at these angles, and a pivot pillar a quarter
         // lap from the gates on each face that has a neighbour on that side.
@@ -81,7 +90,7 @@ namespace GravityPortals
         {
             var rings = new GyroField.Ring[RingCount];
             for (int i = 0; i < RingCount; i++) rings[i] = new GyroField.Ring { axis = Axis(i), radius = Radius[i] };
-            return new GyroField { rings = rings, halfWidth = HalfWidth, coreRadius = CoreRadius, voidRadius = VoidRadius };
+            return new GyroField { rings = rings, halfWidth = HalfWidth, voidRadius = VoidRadius };
         }
 
         public static PavilionLayout Generate()
@@ -310,8 +319,8 @@ namespace GravityPortals
                     }
             }
 
-            /// <summary>The gyroscope's flywheel on the inner ring's axle: scenery (<see cref="CoreRadius"/> reaches
-            /// past it, so most falls end in it instead of swinging past).</summary>
+            /// <summary>The gyroscope's flywheel on the inner ring's axle, sealed in a solid glass ball
+            /// with the wheel's rim standing out round it. The spokes and hub inside are scenery.</summary>
             void Rotor()
             {
                 frameName = "Rotor";
@@ -323,7 +332,7 @@ namespace GravityPortals
                     Vector3 o = u * Mathf.Cos(a) + v * Mathf.Sin(a);
                     var r = PavilionLayout.Basis(Vector3.Cross(axle, o), o);
                     float chord = 2f * 9f * Mathf.Tan(Mathf.PI / Sides) + 0.02f;
-                    B("Flywheel", o * 8.5f, new Vector3(1.6f, 1f, chord), MatDark, collide: false, worldRot: r);
+                    B("Flywheel", o * 8.5f, new Vector3(1.6f, 1f, chord), MatDark, worldRot: r);
                     B("Flywheel Glow", o * 9.01f, new Vector3(0.4f, 0.02f, chord), MatLight, collide: false, worldRot: r);
                     if (i % 4 == 0) B("Flywheel Spoke", o * 4.5f, new Vector3(0.4f, 8f, 0.4f), MatSteel, collide: false, worldRot: r);
                 }
@@ -333,7 +342,33 @@ namespace GravityPortals
                     B("Hub", Vector3.zero, new Vector3(2.6f, 2f, 2f), MatLight, collide: false,
                         worldRot: PavilionLayout.Basis(u * Mathf.Cos(a) + v * Mathf.Sin(a), v * Mathf.Cos(a) - u * Mathf.Sin(a)));
                 }
+                CoreBall();
                 Layout.Lights.Add(new PavilionLight { Position = Vector3.zero, Range = 40f, Intensity = 2.5f, Color = new Color(0.85f, 0.95f, 1f) });
+            }
+
+            /// <summary>What you see of the ball. The scene builder gives it a sphere collider, which has no
+            /// inside to get stuck in (a mesh collider is only a skin).</summary>
+            void CoreBall()
+            {
+                const int Around = 48, Rows = 24;
+                var ball = new PavilionSurface { Name = CoreName, Material = (PavilionMat)MatGlass, Collide = false };
+                for (int r = 0; r <= Rows; r++)
+                    for (int i = 0; i <= Around; i++)
+                    {
+                        float lat = Mathf.PI * r / Rows, lon = 2f * Mathf.PI * i / Around;
+                        var n = new Vector3(Mathf.Sin(lat) * Mathf.Cos(lon), Mathf.Cos(lat), Mathf.Sin(lat) * Mathf.Sin(lon));
+                        ball.Vertices.Add(n * CoreRadius);
+                        ball.Normals.Add(n);
+                        ball.UVs.Add(new Vector2(i / 4f, r / 4f));
+                    }
+                for (int r = 0; r < Rows; r++)
+                    for (int i = 0; i < Around; i++)
+                    {
+                        int a = r * (Around + 1) + i, b = a + 1, c = a + Around + 1, d = c + 1;
+                        if (r > 0) ball.Triangles.AddRange(new[] { a, b, c });         // (one point at each pole)
+                        if (r < Rows - 1) ball.Triangles.AddRange(new[] { b, d, c });
+                    }
+                Layout.Surfaces.Add(ball);
             }
 
             void Stars()
@@ -345,7 +380,7 @@ namespace GravityPortals
                     var d = new Vector3((float)random.NextDouble() * 2f - 1f, (float)random.NextDouble() * 2f - 1f, (float)random.NextDouble() * 2f - 1f);
                     float m = d.magnitude;
                     if (m < 0.2f || m > 1f) continue;
-                    B("Star", d / m * (240f + (float)random.NextDouble() * 90f), Vector3.one * (0.4f + (float)random.NextDouble()), MatLight,
+                    B("Star", d / m * (StarsFrom + (float)random.NextDouble() * StarsDepth), Vector3.one * (0.4f + (float)random.NextDouble()), MatLight,
                         collide: false, worldRot: Quaternion.identity);
                     made++;
                 }
